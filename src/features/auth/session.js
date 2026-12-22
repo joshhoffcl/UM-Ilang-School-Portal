@@ -44,6 +44,16 @@ function enterPortal(userId, profile, page) {
     }
 }
 
+// The welcome screen: the agreement comes first, unless this browser already accepted the current version.
+function showWelcome() {
+    document.getElementById("welcome").hidden = false;
+    if (guidelinesAccepted()) {
+        document.getElementById("guidelines").hidden = true;
+    } else {
+        showGuidelines();
+    }
+}
+
 // Resets everything and shows the welcome screen (used on sign-out).
 function showLogin() {
     stopNotifications();
@@ -54,9 +64,9 @@ function showLogin() {
     selectedRole = "";
     currentPage = "";
     rememberPage("dashboard");
+    clearPendingAcceptance();
 
     document.getElementById("portal").hidden = true;
-    document.getElementById("welcome").hidden = false;
     document.getElementById("login-screen").hidden = true;
     document.getElementById("role-screen").hidden = false;
 
@@ -65,6 +75,7 @@ function showLogin() {
     document.title = "EduCentral";
 
     document.getElementById("main-content").innerHTML = "";
+    showWelcome();
 }
 
 // Supabase keeps the session in localStorage; restore it so a refresh does not log the user out.
@@ -75,17 +86,17 @@ async function restoreSession() {
     let offline = Boolean(error && error.name === "AuthRetryableFetchError");
 
     if (user) {
+        const agreement = loadAcceptance(user.id); // alongside the profile, so a refresh is not slower
         const { data: profile, status } = await supabaseClient
             .from("profiles")
             .select("*") // * rather than a column list: can_moderate exists only after the 20261211 migration
             .eq("id", user.id)
             .single();
 
-        if (profile) {
-            enterPortal(user.id, profile, rememberedPage());
+        if (profile && await openPortal(user.id, profile, rememberedPage(), agreement)) {
             return;
         }
-        offline = status === 0 || status >= 500;
+        offline = Boolean(profile) || status === 0 || status >= 500;
     }
 
     if (offline) {
@@ -99,12 +110,7 @@ async function restoreSession() {
     }
 
     delete document.documentElement.dataset.boot;
-    // Not signed in: the guidelines come first, unless this browser already accepted the current version.
-    if (guidelinesAccepted()) {
-        document.getElementById("welcome").hidden = false;
-    } else {
-        showGuidelines();
-    }
+    showWelcome();
 }
 
 // Fires when the session expires (refresh token rejected) or the user logs out in another tab.

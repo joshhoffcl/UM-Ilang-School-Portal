@@ -80,8 +80,12 @@ document.getElementById("login-form").addEventListener("submit", async function 
         return;
     }
 
+    if (!await openPortal(data.user.id, profile)) {
+        await supabaseClient.auth.signOut({ scope: "local" });
+        finish("Could not check your user agreement. Check your connection and sign in again.");
+        return;
+    }
     finish("");
-    enterPortal(data.user.id, profile);
 });
 
 // Shows (or clears, with an empty message) the error under a sign-in field and marks the field invalid for screen readers.

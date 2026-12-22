@@ -3171,13 +3171,14 @@ main .um-popover button:hover, main .um-popover button:focus-visible { backgroun
 .gl-head h1 { margin: 0 0 4px; font: 700 clamp(26px, 3vw, 32px)/1.2 var(--head); text-wrap: balance; }
 .gl-head h1:focus { outline: none; }
 .gl-head .hint { margin: 0; }
+.gl-intro, .gl-section p, .gl-section li { text-align: justify; hyphens: auto; } /* hyphens keep the gaps small on phones */
 .gl-intro { margin: 20px 0 0; font-size: var(--text-md); }
 .gl-section { margin-top: 36px; }
 .gl-section + .gl-section { padding-top: 32px; border-top: 1px solid var(--line); }
 .gl-section h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font: 600 var(--text-xl) var(--head); }
 .gl-section h2 .ico { width: 22px; height: 22px; color: var(--primary); }
 .gl-section h3 { margin: 24px 0 6px; font: 600 var(--text-md) var(--head); }
-.gl-section p { margin: 0 0 10px; max-width: 68ch; }
+.gl-section p { margin: 0 0 10px; }
 .gl-section ul { display: grid; gap: 8px; margin: 0 0 12px; padding-left: 20px; list-style: disc; }
 .gl-section li::marker { color: var(--muted); }
 .gl-section .gl-statements { gap: 12px; margin-top: 16px; padding: 0; list-style: none; }

@@ -8,6 +8,20 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#f6f6f8">
     <title>EduCentral</title>
+    <!-- Before anything is drawn: the saved theme, and whether this browser holds a session, so a refresh never flashes
+         the wrong theme or the sign-in screen. The styles read data-boot; session.js removes it once it knows who is signed in. -->
+    <script>
+        (function () {
+            const root = document.documentElement;
+            const saved = function (key) {
+                try { return localStorage.getItem(key); } catch (error) { return null; }
+            };
+            root.dataset.theme = saved("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+            // Where the Supabase library keeps the session: sb-<project>-auth-token (project address in src/config/supabase.js).
+            root.dataset.boot = saved("sb-ucgfplbnhnjkpdowjagf-auth-token") ? "portal" : "welcome";
+            root.dataset.bootMenu = saved("sidebar") || "shown";
+        })();
+    </script>
     <link rel="icon" href="assets/images/logo-web.png">
     <link rel="apple-touch-icon" href="assets/images/logo-web.png">
     <!-- Fonts: Zilla Slab for titles (like the school seal's lettering), Source Sans 3 for everything else. -->
@@ -243,9 +257,7 @@
             </header>
 
             <!-- Page content is drawn here. -->
-            <main id="main-content">
-                <h2>Dashboard</h2>
-            </main>
+            <main id="main-content"></main>
         </div>
 
         <!-- Bottom tab bar on small screens; More opens the full menu. -->

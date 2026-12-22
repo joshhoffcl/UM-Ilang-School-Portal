@@ -6,8 +6,10 @@ let currentRole = "";
 let currentUserId = "";
 let currentProfile = null;
 
-// Opens the portal for a signed-in user: stores who they are, shows teacher-only menu items, opens the dashboard.
-function enterPortal(userId, profile) {
+// Opens the portal for a signed-in user: stores who they are, shows teacher-only menu items, opens the dashboard
+// (or, after a refresh, the page that was open).
+function enterPortal(userId, profile, page) {
+    delete document.documentElement.dataset.boot;
     document.getElementById("welcome").hidden = true;
     document.getElementById("portal").hidden = false;
 
@@ -34,7 +36,7 @@ function enterPortal(userId, profile) {
     });
 
     fillUserChip(profile);
-    showPage("dashboard");
+    showPage(PAGE_RENDERERS[page] && canOpenPage(page) ? page : "dashboard");
     startNotifications();
 
     if (profile.must_change_password) {
@@ -51,6 +53,7 @@ function showLogin() {
     currentUserId = "";
     selectedRole = "";
     currentPage = "";
+    rememberPage("dashboard");
 
     document.getElementById("portal").hidden = true;
     document.getElementById("welcome").hidden = false;
@@ -61,29 +64,41 @@ function showLogin() {
     document.getElementById("login-message").textContent = "";
     document.title = "EduCentral";
 
-    document.getElementById("main-content").innerHTML = `<h2>Dashboard</h2>`;
+    document.getElementById("main-content").innerHTML = "";
 }
 
 // Supabase keeps the session in localStorage; restore it so a refresh does not log the user out.
 async function restoreSession() {
-    document.getElementById("welcome").hidden = true;
-
-    const { data } = await supabaseClient.auth.getSession();
+    const { data, error } = await supabaseClient.auth.getSession();
     const user = data.session && data.session.user;
+    // A lost connection is not a sign-out: keep the session and offer to try again.
+    let offline = Boolean(error && error.name === "AuthRetryableFetchError");
 
     if (user) {
-        const { data: profile } = await supabaseClient
+        const { data: profile, status } = await supabaseClient
             .from("profiles")
             .select("*") // * rather than a column list: can_moderate exists only after the 20261211 migration
             .eq("id", user.id)
             .single();
 
         if (profile) {
-            enterPortal(user.id, profile);
+            enterPortal(user.id, profile, rememberedPage());
             return;
         }
+        offline = status === 0 || status >= 500;
     }
 
+    if (offline) {
+        document.getElementById("main-content").innerHTML = classState("error", "refresh", "Could not connect",
+            "You are still signed in. Check your connection and try again.", `<button type="button" id="boot-retry">Try again</button>`);
+        document.getElementById("boot-retry").addEventListener("click", function () {
+            this.disabled = true;
+            restoreSession();
+        });
+        return;
+    }
+
+    delete document.documentElement.dataset.boot;
     // Not signed in: the guidelines come first, unless this browser already accepted the current version.
     if (guidelinesAccepted()) {
         document.getElementById("welcome").hidden = false;

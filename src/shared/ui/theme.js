@@ -23,18 +23,8 @@ function applyTheme(theme) {
     }
 }
 
-// Start with the saved choice, or the device's setting. localStorage can be blocked, hence the try/catch.
-let savedTheme = null;
-try {
-    savedTheme = localStorage.getItem("theme");
-} catch (error) {
-    savedTheme = null;
-}
-
-applyTheme(
-    savedTheme ||
-    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-);
+// index.html already chose the theme (saved choice, or the device's setting); this brings the button in step.
+applyTheme(document.documentElement.dataset.theme);
 
 // Switches theme with a short cross-fade where the browser supports it (skipped for reduced motion).
 function switchTheme(theme) {

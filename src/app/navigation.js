@@ -44,20 +44,43 @@ tutoring: function () { renderTutoring(); },
 // The page on screen now. Page scripts check it so their click handlers only act on their own page.
 let currentPage = "";
 
+// The open page, kept for this tab only, so a refresh returns to it. sessionStorage can be blocked, hence the try/catch.
+const PAGE_KEY = "page";
+function rememberPage(page) {
+    try {
+        sessionStorage.setItem(PAGE_KEY, page);
+    } catch (error) {
+        // Not kept; a refresh opens the dashboard.
+    }
+}
+function rememberedPage() {
+    try {
+        return sessionStorage.getItem(PAGE_KEY);
+    } catch (error) {
+        return null;
+    }
+}
+
+// Whether this account may open a page (the menu hides the others).
+function canOpenPage(page) {
+    const gated = document.querySelector('.side-nav [data-page="' + page + '"]');
+    const roleOk = !gated || !gated.dataset.role || (gated.dataset.role === "admin" ? currentProfile && currentProfile.is_admin : currentRole === gated.dataset.role);
+    return !gated || Boolean(roleOk && (!gated.dataset.perm || hasPermission(currentProfile, gated.dataset.perm)));
+}
+
 // Shows a page: highlights its menu button, sets the tab title, clears the main area and calls its renderer.
 function showPage(page) {
     if (!PAGE_RENDERERS[page]) {
         return;
     }
     // Notifications and quick links can point at a page this account may not open.
-    const gated = document.querySelector('.side-nav [data-page="' + page + '"]');
-    const roleOk = !gated || !gated.dataset.role || (gated.dataset.role === "admin" ? currentProfile && currentProfile.is_admin : currentRole === gated.dataset.role);
-    if (gated && (!roleOk || (gated.dataset.perm && !hasPermission(currentProfile, gated.dataset.perm)))) {
+    if (!canOpenPage(page)) {
         toast("Your account does not have access to " + PAGE_TITLES[page] + ". Ask the administrator.");
         return;
     }
 
     currentPage = page;
+    rememberPage(page);
     if (typeof map3dDispose === "function") map3dDispose();
     educentralUi.unmount();
     document.querySelectorAll("[data-page]").forEach(function (button) {

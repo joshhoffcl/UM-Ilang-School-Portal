@@ -372,6 +372,19 @@ aside button.active .ico { color: var(--brand); }
     }
 }
 
+/* While a refresh restores the session (data-boot, set in index.html): the portal's frame stays in place, with
+   everything that depends on who is signed in left blank. Signed out: the welcome steps wait the same way. */
+:root[data-boot="portal"] #welcome { display: none; }
+:root[data-boot="portal"] #portal[hidden] { display: flex !important; }
+:root[data-boot="portal"] :is(.side-nav, #logout-button, .topbar-title, #notif, #user-chip, .tabbar button),
+:root[data-boot="welcome"] .welcome-panel > * { visibility: hidden; }
+@media (max-width: 760px) {
+    :root[data-boot="portal"] #portal[hidden] { display: block !important; }
+}
+@media (min-width: 761px) {
+    :root[data-boot="portal"][data-boot-menu="hidden"] aside { margin-left: -248px; visibility: hidden; }
+}
+
 /* Menu button at the start of the top bar (all screen sizes). */
 #menu-toggle {
     display: inline-grid;

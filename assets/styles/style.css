@@ -3440,8 +3440,12 @@ table.log-table td:nth-child(3) { overflow-wrap: anywhere; min-width: 220px; }
 .settings-body { min-width: 0; }
 .settings-section[hidden] { display: none; }
 .settings-section > .settings-card + .settings-card { margin-top: var(--space-4); }
-.settings-facts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.settings-facts li { padding-left: 14px; border-left: 3px solid var(--line); }
+.settings-card h4 { margin-bottom: var(--space-3); }
+.settings-facts { margin: 0; padding: 0; list-style: none; }
+.settings-facts li { padding: var(--space-3) 0; line-height: 1.55; }
+.settings-facts li + li { border-top: 1px solid var(--line); }
+.settings-facts li:first-child { padding-top: 0; }
+.settings-facts li:last-child { padding-bottom: 0; }
 .settings-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
 .settings-perms li { display: flex; gap: 8px; align-items: baseline; }
 @media (min-width: 761px) {

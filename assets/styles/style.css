@@ -2613,7 +2613,7 @@ main .cw-ann button.icon-btn { width: 32px; height: 32px; padding: 0; margin: -4
 .btn-solid.is-danger:hover { background: color-mix(in srgb, var(--alert) 88%, #000); }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 
-:root[data-theme="dark"] :is(.btn-solid.is-danger, .notif-badge) { color: #1a0d0c; }
+:root[data-theme="dark"] .notif-badge { color: #1a0d0c; }
 /* Thin scrollbars inside the main area. */
 main ::-webkit-scrollbar { width: 10px; height: 10px; }
 main ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 10px; border: 2px solid transparent; background-clip: content-box; }

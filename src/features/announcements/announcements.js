@@ -205,7 +205,8 @@ function drawFeed(box, limit, withActions) {
         const isPost = item.kind === "announcement";
         const manages = teacher && (!row.class_id || feedClassIds.indexOf(row.class_id) !== -1);
         const canEdit = withActions && isPost && (mine || manages) && canPost(key);
-        const canRemove = withActions && (isPost ? mine || manages : item.kind === "change" && (mine || teacher) && canPost("change"));
+        const isChange = item.kind === "change";
+        const canRemove = withActions && (isChange ? (mine || teacher) && canPost("change") : mine || manages);
         return `
             <article class="feed-item" data-kind="${item.kind}">
                 <div class="feed-top">
@@ -223,7 +224,7 @@ function drawFeed(box, limit, withActions) {
                 <div class="feed-actions">
                     ${canEdit ? `<button type="button" class="ghost" data-ann-edit="${safeAttr(item.key)}">Edit</button>` : ""}
                     ${canEdit && teacher ? `<button type="button" class="ghost" data-ann-pin="${safeAttr(row.post_group)}" data-pinned="${row.pinned}">${row.pinned ? "Unpin" : "Pin"}</button>` : ""}
-                    ${canRemove ? `<button type="button" class="danger" ${isPost ? `data-ann-del="${safeAttr(row.post_group)}"` : `data-chg-del="${safeAttr(row.id)}"`}>Remove</button>` : ""}
+                    ${canRemove ? `<button type="button" class="danger" ${isChange ? `data-chg-del="${safeAttr(row.id)}"` : `data-ann-del="${safeAttr(row.post_group)}"`}>${item.kind === "assignment" ? "Delete" : "Remove"}</button>` : ""}
                 </div>` : ""}
             </article>`;
     }).join("");
@@ -312,13 +313,16 @@ document.addEventListener("click", async function (event) {
 
     const remove = target.closest("[data-ann-del]");
     if (remove) {
-        if (!await askConfirm("Remove this announcement?")) {
+        const task = remove.closest(".feed-item").dataset.kind === "assignment";
+        if (!await askConfirm(task
+            ? "Delete this assignment from all its sections? Its student scores and progress are deleted too. This cannot be undone."
+            : "Remove this announcement?")) {
             return;
         }
         // Every copy of the post; RLS limits it to copies this user may remove.
-        const { data, error } = await supabaseClient.from("announcements").delete().eq("post_group", remove.dataset.annDel).select("id");
+        const { data, error } = await supabaseClient.from(task ? "assignments" : "announcements").delete().eq("post_group", remove.dataset.annDel).select("id");
         if (error || !data.length) {
-            toast("Could not remove it. You can only remove announcements you are allowed to manage.");
+            toast("Could not remove it. You can only remove posts you are allowed to manage.");
             return;
         }
         reload();

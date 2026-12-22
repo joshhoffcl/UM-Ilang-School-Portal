@@ -302,7 +302,7 @@ function showCredentials(title, rows) {
         <div class="table-wrap"><table>
             <thead><tr><th scope="col">Name</th><th scope="col">Sign in with</th><th scope="col">Temporary password</th></tr></thead>
             <tbody>${ok.map(function (r) {
-                return `<tr><td>${safe(r.full_name)}</td><td><code>${safe(r.login)}</code></td><td><code>${safe(r.password)}</code></td></tr>`;
+                return labelCells(["Name", "Sign in with", "Password"], `<tr><td>${safe(r.full_name)}</td><td><code>${safe(r.login)}</code></td><td><code>${safe(r.password)}</code></td></tr>`);
             }).join("")}</tbody>
         </table></div>` : ""}
         ${failed.length ? `

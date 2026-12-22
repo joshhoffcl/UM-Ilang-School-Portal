@@ -84,7 +84,11 @@ main button.chip.active { @apply border-transparent bg-primary text-primary-fore
 :is(.app-dialog, .confirm-dialog) { @apply rounded-xl border-0 bg-popover text-popover-foreground ring-1 ring-foreground/10; }
 :is(.app-dialog, .confirm-dialog)::backdrop { @apply bg-black/30 backdrop-blur-xs; }
 .app-dialog-head { @apply border-b-0 pb-0; }
-.app-dialog-body > .app-dialog-form:last-child > .app-dialog-actions:last-child { @apply rounded-b-xl border-t border-border bg-muted/50 p-4; margin: 4px -22px -20px; }
+.app-dialog-body > .app-dialog-form:last-child > .app-dialog-actions:last-child { @apply rounded-b-xl border-t border-border bg-muted/50 p-4; max-width: none; margin: 4px -22px -20px; }
+@media (max-width: 520px) {
+    .app-dialog-body:has(> .app-dialog-form:last-child > .app-dialog-actions:last-child) { padding-bottom: 0; }
+    .app-dialog-body > .app-dialog-form:last-child > .app-dialog-actions:last-child { @apply rounded-none bg-popover; position: sticky; bottom: 0; z-index: 1; margin: 4px -16px 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
 
 /* Dropdown Menu */
 .um-popover { @apply rounded-lg border-0 bg-popover p-1 shadow-md ring-1 ring-foreground/10; }

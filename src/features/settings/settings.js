@@ -11,6 +11,7 @@ function showSettingsSection(name, focus) {
         button.classList.toggle("active", on);
         if (on) {
             button.setAttribute("aria-current", "true");
+            centerInRow(button);
         } else {
             button.removeAttribute("aria-current");
         }

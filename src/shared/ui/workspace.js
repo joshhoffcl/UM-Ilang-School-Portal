@@ -20,3 +20,17 @@ document.addEventListener("keydown", function (event) {
         }
     }
 });
+
+// Phones: tabs and filters sit in one row that scrolls sideways. Brings the chosen one to the middle of its row.
+function centerInRow(button) {
+    const row = button.parentElement.getBoundingClientRect();
+    const box = button.getBoundingClientRect();
+    button.parentElement.scrollLeft += box.left - row.left - (row.width - box.width) / 2;
+}
+
+document.addEventListener("click", function (event) {
+    const button = event.target.closest && event.target.closest(".tab, .chip, .cw-link");
+    if (button && button.isConnected) {
+        centerInRow(button);
+    }
+});

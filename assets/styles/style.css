@@ -421,6 +421,7 @@ aside button.active .ico { color: var(--brand); }
     background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
+.topbar-logo { display: none; flex: none; }
 .topbar-title { display: flex; flex: 1; align-items: center; gap: 8px; line-height: 1.2; min-width: 0; }
 .crumb { font-size: var(--text-xs); font-weight: 400; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .topbar .crumb { font-size: var(--text-sm); letter-spacing: 0; text-transform: none; }
@@ -1449,7 +1450,7 @@ main .map3d-tools button[aria-pressed="true"] { background: var(--btn); border-c
     #portal { display: block; }
     body:has(#portal.menu-open) { overflow: hidden; }
     aside button { min-height: 44px; }
-    #menu-toggle { width: 40px; height: 40px; margin-left: -4px; }
+    #menu-toggle { width: 44px; height: 44px; }
 
     aside {
         position: fixed;
@@ -1479,11 +1480,13 @@ main .map3d-tools button[aria-pressed="true"] { background: var(--btn); border-c
     }
     #portal.menu-open #menu-overlay { opacity: 1; pointer-events: auto; }
 
-    .topbar { min-height: 60px; padding: 8px 64px 8px 16px; }
-    .user-chip { display: none; }
-    #topbar-page { font-size: var(--text-lg); }
+    /* The school's logo and name; each page's own heading gives its title. */
+    .topbar { gap: 10px; padding: calc(8px + env(safe-area-inset-top)) 64px 8px 12px; }
+    .topbar-logo { display: block; }
+    .topbar .crumb { font: 600 var(--text-lg) var(--head); color: var(--text); }
+    .topbar .crumb::after, #topbar-page, .user-chip { display: none; }
 
-    #theme-toggle { top: 10px; right: 12px; width: 40px; padding: 0; justify-content: center; }
+    #theme-toggle { top: calc(8px + env(safe-area-inset-top)); right: 12px; width: 44px; height: 44px; padding: 0; justify-content: center; }
     #theme-toggle .theme-text { display: none; }
 
     main { padding: 20px 16px calc(100px + env(safe-area-inset-bottom)); overflow-x: hidden; width: 100%; }
@@ -1494,7 +1497,6 @@ main .map3d-tools button[aria-pressed="true"] { background: var(--btn); border-c
     /* 16px text stops phones zooming in when a field is tapped. */
     main input[type="text"], main input[type="email"], main input[type="password"], main input[type="date"],
     main input[type="time"], main input[type="number"], main select, main textarea { font-size: var(--text-md); }
-    main button.ghost, main button.danger { min-height: 40px; }
     main form.grid-form > button, main form.grid-form textarea { grid-column: 1 / -1; }
 
     .tabbar {
@@ -1869,7 +1871,8 @@ main .case-reply p { margin-top: 4px; color: var(--text); white-space: pre-wrap;
 main #case-switch button { height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
 main #case-switch button:hover { color: var(--text); }
 main #case-switch button[aria-pressed="true"] { border-bottom-color: var(--primary); color: var(--text); }
-main .case-filter select { width: auto; height: 36px; padding-left: 10px; font-size: var(--text-sm); }
+main .case-filter select { width: auto; padding-left: 10px; }
+@media (min-width: 761px) { main .case-filter select { height: 36px; font-size: var(--text-sm); } }
 .case-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .case-rows ul { list-style: none; }
 .case-group { padding: 18px 16px 6px; font: 600 var(--text-sm)/1.4 var(--sans); letter-spacing: 0; color: var(--muted); }
@@ -3014,7 +3017,7 @@ main form.grid-form:not(#event-form) > button[type="submit"] { flex: 0 0 auto; m
 .notif-item[data-type="assignment"] .notif-icon { color: var(--warn); }
 .notif-item[data-type="schedule"] .notif-icon { color: var(--sky); }
 .notif-item:is([data-type="lost_found"], [data-type="system"]) .notif-icon { color: var(--muted); }
-.notif-text { display: grid; gap: 2px; min-width: 0; }
+.notif-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
 .notif-text strong { font-size: var(--text-sm); line-height: 1.3; }
 .notif-item.is-unread .notif-text strong { font-weight: 700; }
 .notif-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
@@ -3436,7 +3439,7 @@ main button.cork-paper.tone-3 { background: #d6e8ff; }
 main button.class-open { flex: none; white-space: nowrap; margin-left: auto; }
 
 /* Wide dialog: assignment details at 70/30. */
-.app-dialog.is-xl { width: min(1100px, calc(100vw - 24px)); }
+@media (min-width: 521px) { .app-dialog.is-xl { width: min(1100px, calc(100vw - 24px)); } }
 .task-split { display: grid; gap: var(--space-5); }
 .task-split-main, .task-split-side { min-width: 0; }
 .task-split-side { padding: var(--space-4); background: var(--surface-2); border-radius: var(--radius-sm); align-self: start; }
@@ -3482,7 +3485,7 @@ table.log-table td:nth-child(3) { overflow-wrap: anywhere; min-width: 220px; }
 /* Class schedules: forms on the left, timetables on the right. */
 .sched-teacher { margin-top: var(--space-4); }
 .sched-teacher h4 { margin: 0; font: 700 var(--text-md) var(--sans); }
-#schedule-list :is(th, td) { padding: 8px 10px; font-size: var(--text-sm); }
+@media (min-width: 761px) { #schedule-list :is(th, td) { padding: 8px 10px; font-size: var(--text-sm); } }
 .sched-time { white-space: nowrap; }
 main select#sched-teacher-filter { width: auto; max-width: 55%; }
 
@@ -3538,4 +3541,110 @@ main button.lf-card:hover { background: var(--surface); border-color: var(--prim
 .map-avail .map-panel { margin-top: 0; }
 @media (min-width: 900px) {
     .map-avail-body { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); align-items: start; }
+}
+
+/* A button's icon keeps its size beside long text, and stacked panels keep a gap. */
+button .ico { flex: none; }
+.id-photo-frame { max-width: 100%; }
+.cw-main > .panel + .panel { margin-top: var(--space-4); }
+.cw-head-actions:not(:has(*)) { display: none; }
+
+/* Tablets: the side menu leaves the top bar little room, so its text shrinks to icons and the page title stays readable. */
+@media (min-width: 761px) and (max-width: 1000px) {
+    .topbar { padding-right: 72px; }
+    .topbar .crumb, .user-meta, #theme-toggle .theme-text { display: none; }
+    .user-chip { padding: 3px; }
+}
+
+/* ================================================================== */
+/* Phones: touch sizes, one-row tabs, stacked tables, forms, dialogs   */
+/* ================================================================== */
+/* Everything tappable is at least 44px, on touch tablets too. */
+@media (max-width: 760px), (pointer: coarse) {
+    main button:not([role]) { min-height: 44px; }
+    main button:is(.icon-btn, .chip, .ghost) { min-width: 44px; }
+    main button.cw-link { height: 44px; }
+    main .map-view button.ghost, main .cloud-pill button { min-height: 44px; min-width: 44px; }
+    main :is(form, .check-list, .officer-controls) label.check { min-height: 44px; }
+    main .officer-controls input[type="text"], .map-chip { height: 44px; }
+    :is(.notif-tab, .notif-link) { min-height: 44px; }
+    .notif-tab { padding: 0 16px; }
+    main button.feed-open { min-height: 0; margin: -11px 0; padding: 11px 0; }
+    .notif-button { width: 44px; height: 44px; }
+    .notif-mark { width: 44px; }
+    main .case-filter select { height: 44px; font-size: var(--text-md); }
+    main button.fact { min-width: 44px; }
+    .case-filter { padding-block: 8px; }
+    .gl-check { padding-block: 9px; }
+}
+@media (max-width: 760px) {
+    /* Tabs and filters: one row that scrolls sideways (centerInRow in workspace.js keeps the chosen one in view). */
+    .tabs, .chip-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .tabs > *, .chip-filters > * { flex: none; }
+    .tabs > * { flex-grow: 1; }
+    .settings-nav { scrollbar-width: none; }
+    .settings-nav .cw-link { flex: none; width: auto; }
+    .att-saved .chip-filters { flex-wrap: wrap; overflow: visible; }
+
+    /* Tables with labelled cells (labelCells in html.js) become one block per row, label beside value. */
+    .table-wrap:has(td[data-label]) { border: 0; border-radius: 0; background: none; overflow: visible; }
+    .table-wrap:has(td[data-label]) :is(table, tbody, tr) { display: block; }
+    .table-wrap:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .table-wrap:has(td[data-label]) tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap:has(td[data-label]) tr:last-child { border-bottom: 0; }
+    .table-wrap td[data-label], .table-wrap table.log-table td[data-label] { position: relative; display: block; min-width: 0; min-height: 28px; padding: 4px 0 4px 104px; border: 0; overflow-wrap: anywhere; }
+    .table-wrap td[data-label]::before { content: attr(data-label); position: absolute; left: 0; width: 96px; color: var(--muted); }
+    .table-wrap td[data-label]:empty { display: none; }
+    .table-wrap td[data-label=""] { padding-left: 0; text-align: right; }
+    .table-wrap tbody tr:hover td[data-label] { background: none; }
+
+    /* Forms: the main button spans the form, and nothing is reserved below it until there is a message. */
+    main form.grid-form:not(#event-form)::after, .settings-card form::after { display: none; }
+    main form.grid-form:not(#event-form) > button[type="submit"], .settings-card form > button { flex: 1 1 100%; }
+    .settings-card form > * { flex-basis: 100%; }
+    #main-content form.grid-form:not(#event-form) > * { flex-basis: 100%; }
+    #main-content form.grid-form:not(#event-form) > label:has(input[type="time"]) { flex: 1 1 110px; min-width: 110px; }
+    .status:empty { min-height: 0; margin: 0; }
+    .page-actions { flex-basis: 100%; }
+    .page-actions > button { flex: 1 1 auto; }
+    .page-head > :is(button, .page-actions) { margin-top: 0; }
+    :is(.log-toolbar, .tutor-filters, .att-toolbar) .search-field, .att-date, main .log-toolbar select { flex: 1 1 100%; }
+    main .tutor-filters select, .log-date, .att-toolbar > button { flex: 1 1 130px; }
+
+    /* Cards and lists. */
+    .panel { padding: 16px; }
+    .badge { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
+    main #case-switch button { white-space: nowrap; }
+    #case-switch { gap: 12px; }
+    .um-login { white-space: normal; overflow-wrap: anywhere; }
+    main .day-head h2::before { display: none; }
+    .cal-head { flex-wrap: nowrap; }
+    .cal-head h3 { flex: 1; font-size: var(--text-md); }
+    .lf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cw-title { flex: 1 1 150px; }
+    .cw-head-actions > * { flex: 1 1 auto; }
+    .code-chip { flex-basis: 100%; height: 46px; }
+    .code-chip .icon-btn { margin-left: auto; }
+    .cw-facts { grid-template-columns: 1fr 1fr; gap: 10px var(--space-4); }
+    .cw-facts > li + li { border-top: 0; }
+    .teacher-list li > div { flex: 1 1 140px; min-width: 0; }
+    .teacher-list li:has(.class-open) > div { flex-basis: calc(100% - 46px); }
+    .teacher-list li > .icon-btn { margin-left: auto; }
+    .teacher-list li > .icon-btn + .class-open { margin-left: 0; }
+    /* Edit and delete go under a long title; a lone delete button stays beside it. */
+    .cw-ann-top:has(.ghost) { flex-wrap: wrap; }
+    .cw-ann-top:has(.ghost) > div { flex-basis: calc(100% - 42px); }
+    .cw-ann-top .ghost { margin-left: auto; }
+    main .cw-ann button.icon-btn { margin-block: 0; }
+    main .officer-controls input[type="text"] { flex-basis: 100%; }
+    .officer-controls button { flex: 1; margin: 0; }
+}
+
+/* Phone dialogs open as a bottom sheet, with the main buttons always in reach. */
+@media (max-width: 520px) {
+    .app-dialog[open] { max-height: 92dvh; }
+    .app-dialog-body { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+    .app-dialog-head { padding-left: 16px; }
+    .app-dialog-close { flex: none; }
+    .app-dialog-actions > button, .confirm-actions > button { flex: 1 1 auto; min-height: 44px; }
 }

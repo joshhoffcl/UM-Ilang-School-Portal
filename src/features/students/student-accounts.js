@@ -276,7 +276,7 @@ function showGeneratedAccounts(result) {
         ${ok.length ? `<div class="table-wrap"><table>
             <thead><tr><th scope="col">#</th><th scope="col">Username</th><th scope="col">Login email</th><th scope="col">Password</th></tr></thead>
             <tbody>${ok.map(function (r, i) {
-                return `<tr><td>${i + 1}</td><td><code>${safe(r.username)}</code></td><td><code>${safe(r.email)}</code></td><td><code>${safe(r.password)}</code></td></tr>`;
+                return labelCells(["#", "Username", "Login email", "Password"], `<tr><td>${i + 1}</td><td><code>${safe(r.username)}</code></td><td><code>${safe(r.email)}</code></td><td><code>${safe(r.password)}</code></td></tr>`);
             }).join("")}</tbody>
         </table></div>` : ""}
         <div class="app-dialog-actions">

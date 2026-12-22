@@ -82,11 +82,11 @@ async function renderCalendar() {
         <h3>Add an Event</h3>
         <form id="event-form" class="grid-form">
             <input type="text" id="ev-title" placeholder="Title or club name" required>
-            <select id="ev-kind">${EVENT_KINDS.map(function (k) { return `<option>${k}</option>`; }).join("")}</select>
+            <label>Type <select id="ev-kind">${EVENT_KINDS.map(function (k) { return `<option>${k}</option>`; }).join("")}</select></label>
             <label>Date <input type="date" id="ev-date" required></label>
             <label>Start <input type="time" id="ev-start"></label>
             <label>End <input type="time" id="ev-end"></label>
-            <select id="ev-room" aria-label="Room"></select>
+            <label>Room <select id="ev-room"></select></label>
             <input type="text" id="ev-location" placeholder="Location or venue (optional)" maxlength="120">
             <label>Student audience
                 <select id="ev-audience">${AUDIENCES.map(function (a) { return `<option value="${a[0]}">${a[1]}</option>`; }).join("")}</select>

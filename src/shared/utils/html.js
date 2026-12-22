@@ -10,6 +10,12 @@ function safe(value) {
     return element.innerHTML;
 }
 
+// Gives each <td> of a built <tr> its column heading, which phones show beside the value (style.css).
+function labelCells(headers, row) {
+    let column = 0;
+    return row.replace(/<td\b/g, function (td) { return `${td} data-label="${headers[column++] || ""}"`; });
+}
+
 // Builds an HTML table from column headings and already-built <tr> rows.
 function buildTable(headers, rows) {
     if (rows.length === 0) {
@@ -19,7 +25,7 @@ function buildTable(headers, rows) {
         <div class="table-wrap">
             <table>
                 <thead><tr>${headers.map(function (h) { return `<th>${h}</th>`; }).join("")}</tr></thead>
-                <tbody>${rows.join("")}</tbody>
+                <tbody>${rows.map(function (row) { return labelCells(headers, row); }).join("")}</tbody>
             </table>
         </div>
     `;

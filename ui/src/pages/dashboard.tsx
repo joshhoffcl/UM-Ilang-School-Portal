@@ -13,6 +13,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 // In this file undefined means still loading, and null (false for the next event) means it could not be loaded.
 
 const SCROLL = "min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] max-[1100px]:max-h-[360px]"
+// Short lists show in full on phones, so the page is the only thing that scrolls.
+const SCROLL_SHORT = SCROLL + " max-[760px]:max-h-none"
+const CLICK = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click"
 
 export function Dashboard() {
   const [today, setToday] = useState<Today>()
@@ -133,8 +136,8 @@ function DayHeader({ today, event }: { today?: Today; event?: SchoolEvent | null
       <h2>{date}</h2>
       <p id="day-summary" aria-live="polite">{summary}</p>
       {(loading || tiles.length > 0) && (
-        <ul id="day-facts" aria-busy={loading} className="m-0 mt-2 grid list-none gap-2 p-0 min-[761px]:grid-cols-3 min-[761px]:gap-3">
-          {loading ? [1, 2, 3].map((n) => <li key={n} aria-hidden><Skeleton className="h-[84px] rounded-xl" /></li>) : tiles}
+        <ul id="day-facts" aria-busy={loading} className="m-0 mt-2 grid list-none gap-2 p-0 min-[1001px]:grid-cols-3 min-[1001px]:gap-3">
+          {loading ? [1, 2, 3].map((n) => <li key={n} aria-hidden><Skeleton className="h-[84px] rounded-xl max-[1000px]:h-[62px]" /></li>) : tiles}
         </ul>
       )}
     </header>
@@ -150,10 +153,10 @@ function focusTodos() {
 function Tile({ label, name, onClick, children }: { label: string; name: string; onClick: () => void; children: ReactNode }) {
   return (
     <li className="m-0 grid min-w-0 p-0">
-      <Button variant="outline" onClick={onClick} className="grid h-auto min-h-[84px] w-full content-center justify-start gap-0.5 rounded-xl px-4 py-2.5 text-left leading-snug font-normal whitespace-normal">
+      <Button variant="outline" onClick={onClick} className="grid h-auto min-h-[84px] w-full content-center justify-start gap-0.5 rounded-xl px-4 py-2.5 text-left leading-snug font-normal whitespace-normal max-[1000px]:min-h-[62px] max-[1000px]:grid-cols-[auto_minmax(0,1fr)] max-[1000px]:justify-stretch max-[1000px]:gap-x-3">
         <span className="text-muted-foreground">{label}</span>
-        {name && <strong className="text-base leading-snug font-semibold break-words">{name}</strong>}
-        <span className="text-muted-foreground">{children}</span>
+        {name && <strong className="text-base leading-snug font-semibold break-words max-[1000px]:order-1 max-[1000px]:col-span-2">{name}</strong>}
+        <span className="text-muted-foreground max-[1000px]:text-right">{children}</span>
       </Button>
     </li>
   )
@@ -186,7 +189,7 @@ function TodoCard() {
     <div className="flex items-center gap-1.5">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant={filter === "all" ? "ghost" : "secondary"} size="icon" className="max-sm:size-11" aria-label="Filter tasks" title="Filter tasks"><FilterIcon /></Button>
+          <Button variant={filter === "all" ? "ghost" : "secondary"} size="icon" className="max-sm:size-11 pointer-coarse:size-11" aria-label="Filter tasks" title="Filter tasks"><FilterIcon /></Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-40">
           <DropdownMenuRadioGroup value={filter} onValueChange={(value) => setFilter(value as Filter)}>
@@ -227,14 +230,16 @@ function TodoCard() {
                     />
                   ) : (
                     <>
-                      <Checkbox id={"task-" + task.id} className="size-5" checked={task.done} onCheckedChange={(done) => setTask(task.id, { done: done === true })} />
-                      <label htmlFor={"task-" + task.id} className={"m-0 min-w-0 flex-[1_1_140px] cursor-pointer py-1 text-base font-semibold break-words " + (task.done ? "text-muted-foreground line-through" : "text-foreground")}>{task.title}</label>
-                      {task.due_date && (
-                        <span className={"text-xs " + (overdue(task) ? "font-semibold text-destructive" : "text-muted-foreground")}>{overdue(task) && "Overdue · "}{plannerNiceDate(task.due_date)}</span>
-                      )}
+                      <Checkbox id={"task-" + task.id} className="size-5 after:-inset-x-[13px] after:-inset-y-[13px]" checked={task.done} onCheckedChange={(done) => setTask(task.id, { done: done === true })} />
+                      <div className="flex min-w-0 flex-[1_1_140px] flex-wrap items-center gap-x-2.5 max-sm:basis-24 max-sm:flex-col max-sm:items-start">
+                        <label htmlFor={"task-" + task.id} className={"m-0 min-w-0 flex-[1_1_140px] cursor-pointer py-1 text-base font-semibold break-words max-sm:flex-none max-sm:pb-0 " + (task.done ? "text-muted-foreground line-through" : "text-foreground")}>{task.title}</label>
+                        {task.due_date && (
+                          <span className={"text-xs " + (overdue(task) ? "font-semibold text-destructive" : "text-muted-foreground")}>{overdue(task) && "Overdue · "}{plannerNiceDate(task.due_date)}</span>
+                        )}
+                      </div>
                       <span className="ml-auto flex gap-0.5 text-muted-foreground">
                         <Button variant="ghost" size="sm" className="max-sm:h-11" aria-label={`Edit "${task.title}"`} onClick={() => setEditing(task.id)}>Edit</Button>
-                        <Button variant="ghost" size="icon-sm" className="max-sm:size-11" aria-label={`Delete "${task.title}"`} onClick={() => deleteTask(task.id)}><XIcon /></Button>
+                        <Button variant="ghost" size="icon-sm" className="max-sm:size-11 pointer-coarse:size-11" aria-label={`Delete "${task.title}"`} onClick={() => deleteTask(task.id)}><XIcon /></Button>
                       </span>
                     </>
                   )}
@@ -285,31 +290,31 @@ function TodayClasses({ today, retry }: { today?: Today; retry: () => void }) {
   if (!today.classes) return <Failed retry={retry}>Could not load today's classes.</Failed>
   const teacher = currentRole === "teacher"
   return (
-    <div className={SCROLL}>
+    <div className={SCROLL_SHORT}>
       {today.changesFailed && <Empty>Could not check for suspensions or room changes.</Empty>}
       {today.closures.map((reason, i) => (
         <Alert key={i} variant="destructive" className="mb-2"><AlertTitle>Classes are suspended today{reason ? ": " + reason : "."}</AlertTitle></Alert>
       ))}
       {!today.classes.length ? <Empty>No classes today.</Empty> : (
-        <Table>
-          <TableHeader>
+        <Table className="max-sm:block">
+          <TableHeader className="max-sm:sr-only">
             <TableRow>
               <TableHead className="pl-1">Time</TableHead><TableHead>Subject</TableHead>{teacher && <TableHead>Section</TableHead>}<TableHead>Room</TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody className="max-sm:block">
             {today.classes.map((c) => {
               const cut = c.suspended ? "text-muted-foreground line-through" : ""
               return (
-                <TableRow key={c.id}>
-                  <TableCell className={"py-2.5 pl-1 tabular-nums " + cut}>{time12(c.start_time)} to {time12(c.end_time)}</TableCell>
-                  <TableCell className="py-2.5 whitespace-normal">
+                <TableRow key={c.id} className="max-sm:block max-sm:py-2.5">
+                  <TableCell className={"py-2.5 pl-1 tabular-nums max-sm:block max-sm:p-0 max-sm:text-muted-foreground " + cut}>{time12(c.start_time)} to {time12(c.end_time)}</TableCell>
+                  <TableCell className="py-2.5 whitespace-normal max-sm:block max-sm:p-0 max-sm:text-base max-sm:font-semibold">
                     <span className={"mr-1.5 " + cut}>{c.subject}</span>
                     {c.suspended ? <Badge variant="destructive">Suspended</Badge> : c.changed && <Badge variant="secondary">Changed</Badge>}
                     {c.reason && <span className="ml-1.5 text-muted-foreground">{c.reason}</span>}
                   </TableCell>
-                  {teacher && <TableCell className="py-2.5">{c.section}</TableCell>}
-                  <TableCell className={"py-2.5 " + cut}>{c.room ? c.room.name + (c.room.building ? ` (${c.room.building})` : "") : "To be announced"}</TableCell>
+                  {teacher && <TableCell className="py-2.5 max-sm:inline max-sm:p-0 max-sm:after:content-['_·_']">{c.section}</TableCell>}
+                  <TableCell className={"py-2.5 max-sm:inline max-sm:p-0 " + cut}>{c.room ? c.room.name + (c.room.building ? ` (${c.room.building})` : "") : "To be announced"}</TableCell>
                 </TableRow>
               )
             })}
@@ -325,8 +330,8 @@ function TodayClasses({ today, retry }: { today?: Today; retry: () => void }) {
 function CorkBoard() {
   const message = plannerItemsState === "error" ? "Could not load your notes."
     : plannerItemsState !== "ready" ? "Loading your notes..."
-    : !plannerNotes.length ? "No notes yet. Click anywhere on the board to pin one." : ""
-  const hint = <span className="flex items-center gap-1 text-xs text-muted-foreground"><PlusIcon className="size-3.5" aria-hidden />Click the board to pin a note</span>
+    : !plannerNotes.length ? `No notes yet. ${CLICK} anywhere on the board to pin one.` : ""
+  const hint = <span className="flex items-center gap-1 text-xs text-muted-foreground"><PlusIcon className="size-3.5" aria-hidden />{CLICK} the board to pin a note</span>
   return (
     <Panel title="Cork Board" action={hint}>
       <div
@@ -369,19 +374,19 @@ function Feed({ items, retry }: { items?: FeedItem[] | null; retry: () => void }
   if (!items) return <Failed retry={retry}>Could not load announcements.</Failed>
   if (!items.length) return <Empty>No announcements yet.</Empty>
   return (
-    <div className={SCROLL}>
+    <div className={SCROLL_SHORT}>
       {items.slice(0, 3).map(({ key, kind, title, body, by, sections, row }) => (
         <article key={key} className="grid gap-1 border-b px-1 py-2.5 last:border-b-0">
           <div className="flex flex-wrap gap-1.5">
-            {isNewPost(row.created_at) && <Badge>New</Badge>}
+            {isNewPost(row.created_at) && <Badge className="bg-(--sky) text-(--on-primary)">New</Badge>}
             <Badge variant="outline">{FEED_BADGES[kind]}</Badge>
             {row.pinned && <Badge variant="secondary">Pinned</Badge>}
             {kind === "announcement" && !row.class_id && <Badge variant="secondary">{row.audience && row.audience !== "all" ? audienceLabel(row.audience) : "School-wide"}</Badge>}
             {sections.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
-            {row.subjects && <Badge variant="secondary">{row.subjects.name}</Badge>}
+            {row.subjects && <Badge variant="secondary" className="h-auto max-w-full whitespace-normal">{row.subjects.name}</Badge>}
           </div>
           <h4 className="m-0">
-            <Button variant="link" className="h-auto justify-start p-0 text-left text-base leading-snug font-semibold whitespace-normal text-foreground" onClick={() => openFeedItem(key)}>{title}</Button>
+            <Button variant="link" className="h-auto justify-start p-0 text-left text-base leading-snug font-semibold whitespace-normal text-foreground max-sm:-my-[11px] max-sm:py-[11px]" onClick={() => openFeedItem(key)}>{title}</Button>
           </h4>
           <p className="m-0 text-sm text-muted-foreground"><time dateTime={row.created_at}>{postedAt(row.created_at)}</time>{by && " · " + by}</p>
           <p className="m-0 line-clamp-1 text-sm">{body}</p>

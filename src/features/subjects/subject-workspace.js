@@ -83,6 +83,7 @@ function showSubjectTab(name) {
         button.classList.toggle("active", on);
         if (on) {
             button.setAttribute("aria-current", "page");
+            centerInRow(button);
         } else {
             button.removeAttribute("aria-current");
         }

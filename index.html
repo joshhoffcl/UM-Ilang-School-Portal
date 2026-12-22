@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<!-- index.html: the only page of EduCentral. It holds the welcome/sign-in screens and the portal shell -->
+<!-- (side menu, top bar, main area, mobile tab bar). Each page's content is drawn into <main> by the scripts at the bottom. -->
+<html lang="en">
+<head>
+    <!-- Basic page settings: text encoding, mobile scaling, browser bar colour (changed by the theme), title and icons. -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f6f8">
+    <title>EduCentral</title>
+    <link rel="icon" href="assets/images/logo-web.png">
+    <link rel="apple-touch-icon" href="assets/images/logo-web.png">
+    <!-- Fonts: Zilla Slab for titles (like the school seal's lettering), Source Sans 3 for everything else. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- All styles for the app. -->
+    <link rel="stylesheet" href="assets/styles/style.css">
+    <link rel="stylesheet" href="assets/ui/ui.css">
+    <!-- Where to load three.js from when the 3D campus map asks for it (campus-map-3d.js). -->
+    <script type="importmap">
+        { "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+        } }
+    </script>
+</head>
+<body>
+
+    <!-- Icon sprite: each <symbol> is an icon reused elsewhere with <use href="#i-name">. -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <!-- Icons from Lucide (lucide.dev, ISC licence), copied from lucide-react 1.95.0. -->
+        <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+        <symbol id="i-news" viewBox="0 0 24 24"><path d="M11 6a13 13 0 0 0 8.4-2.8A1 1 0 0 1 21 4v12a1 1 0 0 1-1.6.8A13 13 0 0 0 11 14H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M6 14a12 12 0 0 0 2.4 7.2 2 2 0 0 0 3.2-2.4A8 8 0 0 1 10 14"/><path d="M8 6v8"/></symbol>
+        <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></symbol>
+        <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/></symbol>
+        <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M16 3.128a4 4 0 0 1 0 7.744"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><circle cx="9" cy="7" r="4"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+        <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></symbol>
+        <symbol id="i-exam" viewBox="0 0 24 24"><path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4"/><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/></symbol>
+        <symbol id="i-door" viewBox="0 0 24 24"><path d="M10 21H2"/><path d="M10 3H7a2 2 0 0 0-2 2v16"/><path d="M14 12h.01"/><path d="M19 21V5a2 2 0 0 0-1.675-1.974l-6.163-1.013A1 1 0 0 0 10 3v18a1 1 0 0 0 1.124.992z"/><path d="M22 21h-3"/></symbol>
+        <symbol id="i-map" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
+        <symbol id="i-cap" viewBox="0 0 24 24"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+        <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+        <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+        <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/><path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/></symbol>
+        <symbol id="i-cards" viewBox="0 0 24 24"><path d="M7 2h10"/><path d="M5 6h14"/><rect width="18" height="12" x="3" y="10" rx="2"/></symbol>
+        <symbol id="i-filter" viewBox="0 0 24 24"><path d="M10 20a1 1 0 0 0 .553.895l2 1A1 1 0 0 0 14 21v-7a2 2 0 0 1 .517-1.341L21.74 4.67A1 1 0 0 0 21 3H3a1 1 0 0 0-.742 1.67l7.225 7.989A2 2 0 0 1 10 14z"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+        <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 .4-.8A6 6 0 0 1 8 2c3 0 5 2 7.333 2q2 0 3.067-.8A1 1 0 0 1 20 4v10a1 1 0 0 1-.4.8A6 6 0 0 1 16 16c-3 0-5-2-8-2a6 6 0 0 0-4 1.528"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-logout" viewBox="0 0 24 24"><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/></symbol>
+        <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"/><path d="M4 12h16"/><path d="M4 19h16"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></symbol>
+        <symbol id="i-student" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.8 10.8 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+        <symbol id="i-ok" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m16 9-5.5 5.5L8 12"/></symbol>
+        <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></symbol>
+        <symbol id="i-warn" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+        <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+        <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+        <symbol id="i-cal-clock" viewBox="0 0 24 24"><path d="M16 2v3"/><path d="M17 15.5v1.7l1 .625"/><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"/><path d="M3 9h9.873"/><path d="M8 2v3"/><circle cx="17" cy="17" r="5"/></symbol>
+        <symbol id="i-tick" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+        <symbol id="i-dots-v" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+    </svg>
+
+    <!-- Light/dark mode button (src/shared/ui/theme.js). -->
+    <button type="button" id="theme-toggle" aria-pressed="false" aria-label="Switch to dark mode">
+        <svg class="ico ico-dark"><use href="#i-moon"/></svg>
+        <svg class="ico ico-light"><use href="#i-sun"/></svg>
+        <span class="theme-text">Dark mode</span>
+    </button>
+
+
+    <!-- Welcome screen, shown when nobody is signed in. -->
+    <div id="welcome" class="welcome">
+        <!-- Campus photo over the school name. To change the photo, replace assets/images/campus-web.jpg (1600 wide) and
+             assets/images/campus-web-small.jpg (900 wide). -->
+        <header class="welcome-school">
+            <img class="welcome-photo" src="assets/images/campus-web.jpg" srcset="assets/images/campus-web-small.jpg 900w, assets/images/campus-web.jpg 1600w" sizes="(max-width: 900px) 100vw, 54vw" width="1600" height="1200" alt="The UM Ilang High School building with its name on the roof sign">
+            <div class="welcome-name">
+                <img src="assets/images/logo-web.png" alt="" width="64" height="64">
+                <p><strong>UM Ilang High School</strong>Davao City</p>
+            </div>
+        </header>
+
+        <div class="welcome-panel">
+            <!-- Disclaimer and Rules and Regulations, shown before the steps below until accepted (guidelines.js). -->
+            <div id="guidelines" class="guidelines" hidden></div>
+
+            <!-- Step 1: choose the student or teacher portal. -->
+            <section id="role-screen" class="login-container">
+                <h1>Sign in to EduCentral</h1>
+                <p>Choose your account type.</p>
+
+                <div class="role-list">
+                    <button type="button" class="role-row" onclick="selectRole('student')">
+                        <span><strong>Student</strong> Classes, assignments, schedule and study tools</span>
+                        <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>
+                    </button>
+                    <button type="button" class="role-row" onclick="selectRole('teacher')">
+                        <span><strong>Teacher</strong> Classes, attendance, schedules and approvals</span>
+                        <svg class="ico" aria-hidden="true"><use href="#i-arrow"/></svg>
+                    </button>
+                </div>
+                <button type="button" class="btn-link" onclick="showGuidelines(true)">Read the disclaimer and rules</button>
+            </section>
+
+            <!-- Step 2: sign in with email and password. -->
+            <section id="login-screen" class="login-container" hidden>
+                <button type="button" class="btn-link login-back" onclick="backToRoles()"><svg class="ico" aria-hidden="true"><use href="#i-back"/></svg>Change account type</button>
+                <h1 id="login-title">Student sign-in</h1>
+                <p>Use the account your school gave you.</p>
+
+                <!-- novalidate: sign-in.js shows its own messages under each field instead of the browser's bubbles. -->
+                <form id="login-form" novalidate>
+                    <div class="field">
+                        <label for="email">School email or username</label>
+                        <input type="text" id="email" placeholder="name@school.edu or your username" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="email-error">
+                        <span class="field-error" id="email-error"></span>
+                    </div>
+                    <div class="field">
+                        <label for="password">Password</label>
+                        <span class="password-wrap">
+                            <input type="password" id="password" placeholder="Your password" autocomplete="current-password" required aria-describedby="password-error">
+                            <button type="button" class="password-toggle" id="password-toggle" aria-pressed="false" aria-label="Show password" aria-controls="password">
+                                <svg class="ico ico-show" aria-hidden="true"><use href="#i-eye"/></svg>
+                                <svg class="ico ico-hide" aria-hidden="true"><use href="#i-eye-off"/></svg>
+                            </button>
+                        </span>
+                        <span class="field-error" id="password-error"></span>
+                    </div>
+                    <button type="submit" class="btn-primary">Sign in</button>
+                </form>
+
+                <p class="login-help">Forgot your password? Ask your school administrator.</p>
+
+                <p id="login-message" role="alert"></p>
+            </section>
+        </div>
+    </div>
+
+    <!-- The portal, shown after sign-in. -->
+    <div id="portal" hidden>
+
+        <!-- Dimmed background behind the open menu on small screens (side-menu.js). -->
+        <div id="menu-overlay"></div>
+
+        <!-- Side menu. Each button opens a page with showPage(); buttons with data-role="teacher" are hidden for students. -->
+        <aside id="side-menu">
+            <div class="side-brand">
+                <img src="assets/images/logo-web.png" alt="School logo" width="44" height="44">
+                <div>
+                    <h1>EduCentral</h1>
+                    <span>UM Ilang High School</span>
+                </div>
+            </div>
+
+            <nav class="side-nav" aria-label="Main">
+                <p class="nav-group">Overview</p>
+                <button data-page="dashboard" onclick="showPage('dashboard')"><svg class="ico"><use href="#i-home"/></svg>Dashboard</button>
+                <button data-page="announcements" onclick="showPage('announcements')"><svg class="ico"><use href="#i-news"/></svg>Announcements</button>
+                <button data-page="calendar" onclick="showPage('calendar')"><svg class="ico"><use href="#i-calendar"/></svg>Event Calendar</button>
+
+                <p class="nav-group">Classes</p>
+                <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg><span class="nav-label">Classes</span></button>
+                <button data-page="my-schedule" onclick="showPage('my-schedule')"><svg class="ico"><use href="#i-cal-clock"/></svg>My Schedule</button>
+                <button data-page="students" data-role="teacher" data-perm="students.manage" onclick="showPage('students')"><svg class="ico"><use href="#i-users"/></svg>Student Accounts</button>
+                <button data-page="schedules" data-role="teacher" onclick="showPage('schedules')"><svg class="ico"><use href="#i-clock"/></svg>Class Schedules</button>
+
+                <p class="nav-group">Campus</p>
+                <button data-page="map" onclick="showPage('map')"><svg class="ico"><use href="#i-map"/></svg>Campus Map</button>
+                <button data-page="lost-and-found" onclick="showPage('lost-and-found')"><svg class="ico"><use href="#i-search"/></svg>Lost and Found</button>
+
+                <p class="nav-group">Study</p>
+                <button data-page="study" onclick="showPage('study')"><svg class="ico"><use href="#i-cards"/></svg>Flashcards &amp; Quiz</button>
+                <button data-page="tutoring" onclick="showPage('tutoring')"><svg class="ico"><use href="#i-cap"/></svg>Tutoring</button>
+
+                <p class="nav-group">Feedback</p>
+                <button data-page="reports" onclick="showPage('reports')"><svg class="ico"><use href="#i-flag"/></svg>Reports and Suggestions</button>
+
+                <p class="nav-group">Account</p>
+                <button data-page="users" data-role="admin" hidden onclick="showPage('users')"><svg class="ico"><use href="#i-shield"/></svg>User Management</button>
+                <button data-page="logs" data-role="admin" hidden onclick="showPage('logs')"><svg class="ico"><use href="#i-news"/></svg>Activity Logs</button>
+                <button data-page="settings" onclick="showPage('settings')"><svg class="ico"><use href="#i-gear"/></svg>Settings</button>
+            </nav>
+
+            <button id="logout-button"><svg class="ico"><use href="#i-logout"/></svg>Log Out</button>
+        </aside>
+
+        <!-- Everything right of the side menu. -->
+        <div class="portal-body">
+            <!-- Top bar: the current page's title and the signed-in user's name and role. -->
+            <header class="topbar">
+                <!-- Shows or hides the side menu: slides it away on desktop, opens the drawer on phones (side-menu.js). -->
+                <button type="button" id="menu-toggle" aria-controls="side-menu" aria-expanded="true" aria-label="Hide menu">
+                    <svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg>
+                </button>
+                <div class="topbar-title">
+                    <span class="crumb">EduCentral</span>
+                    <strong id="topbar-page">Dashboard</strong>
+                </div>
+                <!-- In-app notifications (notifications.js): unread count on the bell, list in the panel. -->
+                <div class="notif" id="notif">
+                    <button type="button" class="notif-button" id="notif-button" aria-expanded="false" aria-controls="notif-panel" aria-label="Notifications">
+                        <svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>
+                        <span class="notif-badge" id="notif-badge" aria-hidden="true" hidden></span>
+                    </button>
+                    <section class="notif-panel" id="notif-panel" aria-labelledby="notif-title" hidden>
+                        <header class="notif-head">
+                            <h2 id="notif-title">Notifications</h2>
+                            <button type="button" class="notif-link" id="notif-read-all">Mark all as read</button>
+                        </header>
+                        <div class="notif-tabs" role="group" aria-label="Show">
+                            <button type="button" class="notif-tab" data-notif-filter="all" aria-pressed="true">All</button>
+                            <button type="button" class="notif-tab" data-notif-filter="unread" aria-pressed="false">Unread</button>
+                        </div>
+                        <ul class="notif-list" id="notif-list" aria-busy="true"></ul>
+                    </section>
+                </div>
+                <span class="sr-only" id="notif-live" role="status" aria-live="polite"></span>
+                <div class="user-chip" id="user-chip">
+                    <span class="avatar" id="user-avatar">?</span>
+                    <span class="user-meta">
+                        <strong id="user-name">Member</strong>
+                        <span id="user-role">Student</span>
+                    </span>
+                </div>
+            </header>
+
+            <!-- Page content is drawn here. -->
+            <main id="main-content">
+                <h2>Dashboard</h2>
+            </main>
+        </div>
+
+        <!-- Bottom tab bar on small screens; More opens the full menu. -->
+        <nav class="tabbar" aria-label="Quick">
+            <button data-page="dashboard" onclick="showPage('dashboard')"><svg class="ico"><use href="#i-home"/></svg><span>Home</span></button>
+            <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg><span>Classes</span></button>
+            <button data-page="map" onclick="showPage('map')"><svg class="ico"><use href="#i-map"/></svg><span>Map</span></button>
+            <button type="button" id="tab-more"><svg class="ico"><use href="#i-more"/></svg><span>More</span></button>
+        </nav>
+
+    </div>
+
+    <!-- Supabase library (defines window.supabase). -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <!-- App scripts. They share one global scope, so there is nothing to import: a new file only has to be added here.
+         Order matters: shared helpers first, then the connection, then the pages. -->
+    <!-- Shared helpers -->
+    <script src="src/shared/utils/html.js"></script>
+    <script src="src/shared/utils/time.js"></script>
+    <script src="src/shared/utils/csv.js"></script>
+    <script src="src/shared/utils/logic.js"></script>
+    <script src="src/shared/ui/theme.js"></script>
+    <script src="src/shared/ui/forms.js"></script>
+    <script src="src/shared/ui/notices.js"></script>
+    <script src="src/shared/ui/workspace.js"></script>
+    <script src="src/shared/ui/dialogs.js"></script>
+    <script src="src/shared/ui/activity-table.js"></script>
+    <!-- Connection and shared services -->
+    <script src="src/config/supabase.js"></script>
+    <script src="src/shared/services/people.js"></script>
+    <script src="src/shared/services/photos.js"></script>
+    <script src="src/shared/services/pdf.js"></script>
+    <!-- Page switching, sign-in and dashboard -->
+    <!-- Pages drawn with shadcn/ui. Built from the ui folder: npm run build. -->
+    <script src="assets/ui/ui.js"></script>
+    <script src="src/app/navigation.js"></script>
+    <script src="src/features/dashboard/dashboard.js"></script>
+    <script src="src/features/profile/id-photos.js"></script>
+    <script src="src/features/auth/session.js"></script>
+    <script src="src/features/auth/sign-in.js"></script>
+    <script src="src/features/auth/new-password.js"></script>
+    <script src="src/features/auth/guidelines.js"></script>
+    <!-- Notifications -->
+    <script src="src/features/notifications/notifications.js"></script>
+    <script src="src/features/notifications/system-notice.js"></script>
+    <!-- Schedules and rooms -->
+    <script src="src/features/schedules/rooms.js"></script>
+    <script src="src/features/schedules/exams.js"></script>
+    <script src="src/features/schedules/class-schedules.js"></script>
+    <!-- Classes, subjects, assignments, attendance and co-teachers -->
+    <script src="src/features/classes/class-state.js"></script>
+    <script src="src/features/classes/class-helpers.js"></script>
+    <script src="src/features/classes/class-list.js"></script>
+    <script src="src/features/classes/class-workspace.js"></script>
+    <script src="src/features/classes/class-overview.js"></script>
+    <script src="src/features/classes/class-officers.js"></script>
+    <script src="src/features/classes/class-reports.js"></script>
+    <script src="src/features/subjects/my-subjects.js"></script>
+    <script src="src/features/subjects/class-subjects.js"></script>
+    <script src="src/features/subjects/subject-workspace.js"></script>
+    <script src="src/features/assignments/assignment-status.js"></script>
+    <script src="src/features/assignments/assignment-list.js"></script>
+    <script src="src/features/assignments/assignment-details.js"></script>
+    <script src="src/features/assignments/assignment-scores.js"></script>
+    <script src="src/features/attendance/attendance.js"></script>
+    <script src="src/features/co-teachers/co-teachers.js"></script>
+    <script src="src/features/announcements/post-sections.js"></script>
+    <script src="src/features/announcements/class-announcements.js"></script>
+    <script src="src/features/classes/class-actions.js"></script>
+    <!-- Other pages -->
+    <script src="src/features/events/events.js"></script>
+    <script src="src/features/schedules/schedule-changes.js"></script>
+    <script src="src/features/lost-and-found/lost-and-found.js"></script>
+    <script src="src/features/reports/reports.js"></script>
+    <script src="src/features/reports/report-form.js"></script>
+    <script src="src/features/reports/my-reports.js"></script>
+    <script src="src/features/reports/report-cases.js"></script>
+    <script src="src/features/campus-map/campus-map.js"></script>
+    <script src="src/features/campus-map/campus-map-3d.js"></script>
+    <script src="src/features/announcements/announcements.js"></script>
+    <script src="src/features/announcements/post-dialog.js"></script>
+    <script src="src/features/tutoring/tutoring.js"></script>
+    <script src="src/features/students/student-accounts.js"></script>
+    <script src="src/features/settings/settings.js"></script>
+    <script src="src/features/profile/profile-settings.js"></script>
+    <script src="src/features/planner/planner-data.js"></script>
+    <script src="src/features/planner/todo-list.js"></script>
+    <script src="src/features/planner/personal-calendar.js"></script>
+    <script src="src/features/planner/cork-board.js"></script>
+    <script src="src/features/schedules/my-schedule.js"></script>
+    <script src="src/features/admin/users.js"></script>
+    <script src="src/features/teachers/teacher-accounts.js"></script>
+    <script src="src/features/admin/activity-logs.js"></script>
+    <script src="src/features/study/study-data.js"></script>
+    <script src="src/features/study/study-home.js"></script>
+    <script src="src/features/study/study-sets.js"></script>
+    <script src="src/features/study/study-review.js"></script>
+    <script src="src/features/study/study-quiz.js"></script>
+    <script src="src/features/study/study-actions.js"></script>
+    <!-- Side menu (last: it reads the finished page) -->
+    <script src="src/app/side-menu.js"></script>
+
+</body>
+</html>

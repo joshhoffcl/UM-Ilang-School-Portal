@@ -1,0 +1,22 @@
+// workspace.js: arrow-key movement in list-and-detail pages (.ws in assets/styles/style.css).
+
+// List-and-detail workspaces (.ws in style.css): two panes side by side from this width; below it the list
+// and the open record take turns.
+const WORKSPACE_WIDE = "(min-width: 901px)";
+
+// Up and Down arrows move through a workspace list (.ws-row), opening each record on wide screens.
+document.addEventListener("keydown", function (event) {
+    const row = event.target.closest && event.target.closest(".ws-row");
+    if (!row || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) {
+        return;
+    }
+    event.preventDefault();
+    const rows = Array.from(row.closest(".ws-list").querySelectorAll(".ws-row"));
+    const next = rows[rows.indexOf(row) + (event.key === "ArrowDown" ? 1 : -1)];
+    if (next) {
+        next.focus();
+        if (matchMedia(WORKSPACE_WIDE).matches) {
+            next.click();
+        }
+    }
+});

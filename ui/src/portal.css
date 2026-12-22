@@ -1,0 +1,94 @@
+/* shadcn/ui's look for the pages still written in plain JavaScript (../src). Each rule applies the class list of the
+   component named above it to the portal's own class. Loaded after assets/styles/style.css, so at equal weight these win.
+   Pages drawn with React use the components themselves and need nothing from here. */
+
+:root { --control-h: 36px; }
+@media (pointer: coarse) { :root { --control-h: 44px; } }
+
+/* Button: default */
+main button, .btn-primary { @apply gap-1.5 rounded-lg px-3 bg-primary text-primary-foreground hover:bg-primary/80 disabled:opacity-50; }
+main button, .btn-primary, .btn-quiet, .btn-solid { font-weight: 500; }
+main button:active { transform: translateY(1px); }
+.btn-solid { @apply h-9 rounded-lg border-transparent bg-primary px-3 text-primary-foreground hover:bg-primary/80; }
+
+/* Button: outline */
+main button:is(.ghost, .quick), .btn-quiet { @apply rounded-lg border-border bg-background px-2.5 text-foreground hover:border-border hover:bg-muted hover:text-foreground; }
+.btn-quiet { @apply h-9 px-3; }
+#theme-toggle, #menu-toggle, .notif-button { @apply rounded-lg border-border bg-background shadow-none hover:border-border hover:bg-muted; }
+#theme-toggle { font-weight: 500; }
+
+/* Button: destructive */
+main button.danger, .btn-solid.is-danger { @apply rounded-lg border-transparent bg-destructive/10 px-2.5 text-destructive hover:border-transparent hover:bg-destructive/20 hover:text-destructive dark:bg-destructive/20 dark:hover:bg-destructive/30; }
+
+/* Button: ghost */
+main button.icon-btn { @apply rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground; }
+main button.icon-btn.remove { @apply hover:bg-destructive/10 hover:text-destructive; }
+
+/* Input, Textarea, Native Select */
+main :is(input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], input[type="search"], input[type="file"], select, textarea),
+.login-container input { @apply rounded-lg border-input bg-background transition-colors placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50; }
+main :is(input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], input[type="search"], textarea) { @apply px-2.5; }
+main select { padding-left: 10px; }
+main textarea { @apply py-2; }
+main .search-field input { padding-left: 38px; }
+.search-field .ico { @apply left-3 size-4; }
+main :is(input:not([type="checkbox"], [type="radio"]), select, textarea):focus,
+.login-container input:focus { @apply border-ring ring-3 ring-ring/50; }
+:is(main, .login-container) :is(input, select, textarea)[aria-invalid="true"] { @apply border-destructive ring-3 ring-destructive/20; }
+@media (min-width: 761px) and (pointer: fine) {
+    main :is(input[type="text"], input[type="email"], input[type="password"], input[type="date"], input[type="time"], input[type="number"], input[type="search"], select, textarea) { font-size: var(--text-sm); }
+}
+
+/* Checkbox, Radio Group */
+main input:is([type="checkbox"], [type="radio"]) { appearance: none; @apply size-4.5 border border-input bg-background bg-center bg-no-repeat transition-colors checked:border-primary checked:bg-primary disabled:cursor-not-allowed disabled:opacity-50; }
+main input[type="checkbox"] { border-radius: 4px; }
+main input[type="radio"] { @apply rounded-full; }
+main input[type="checkbox"]:checked { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); background-size: 14px; }
+main input[type="radio"]:checked { background-image: radial-gradient(circle, #fff 0 3.5px, transparent 4px); }
+
+/* Label */
+main form.grid-form label, .send-form label:not(.check), .field { @apply font-medium; }
+
+/* Tabs */
+.tabs, .seg-control { @apply rounded-lg border-0 bg-muted p-[3px]; }
+main button.tab { @apply rounded-md px-3 text-muted-foreground hover:bg-transparent hover:text-foreground; }
+main button.tab.active { @apply border-transparent bg-background text-foreground shadow-sm dark:border-input dark:bg-input/30; }
+
+/* Toggle Group */
+main button.chip { @apply rounded-lg border-border bg-background px-2.5 text-foreground hover:border-border hover:bg-muted hover:text-foreground; }
+main button.chip.active { @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/80 hover:text-primary-foreground; }
+
+/* Table */
+.table-wrap { @apply rounded-xl; }
+.table-wrap th { @apply h-10 px-3 py-0 align-middle font-medium text-foreground; }
+.table-wrap td { @apply px-3 py-2 align-middle; }
+.table-wrap tbody tr:hover td { @apply bg-muted/50; }
+.table-wrap tbody tr:last-child td { @apply border-b-0; }
+
+/* Badge */
+.badge { @apply min-h-5 rounded-4xl border-transparent bg-secondary px-2 py-0 font-medium text-secondary-foreground; }
+.badge.feed-kind { @apply border-border bg-transparent; }
+.pill-tag { @apply rounded-4xl border-transparent bg-secondary px-2 py-0.5 font-medium text-secondary-foreground normal-case; letter-spacing: normal; }
+
+/* Card */
+:is(.panel, .report-card, .settings-card, .room-card, .class-card), main form.grid-form { @apply rounded-xl; }
+
+/* Alert */
+.notice-bar { @apply rounded-lg border-border bg-card px-2.5 py-2 text-sm text-destructive; }
+
+/* Empty */
+.class-state { @apply gap-2 rounded-xl border-border bg-transparent p-6; }
+.class-state > .ico { @apply rounded-lg border-0 bg-muted text-foreground; }
+
+/* Dialog */
+:is(.app-dialog, .confirm-dialog) { @apply rounded-xl border-0 bg-popover text-popover-foreground ring-1 ring-foreground/10; }
+:is(.app-dialog, .confirm-dialog)::backdrop { @apply bg-black/30 backdrop-blur-xs; }
+.app-dialog-head { @apply border-b-0 pb-0; }
+.app-dialog-body > .app-dialog-form:last-child > .app-dialog-actions:last-child { @apply rounded-b-xl border-t border-border bg-muted/50 p-4; margin: 4px -22px -20px; }
+
+/* Dropdown Menu */
+.um-popover { @apply rounded-lg border-0 bg-popover p-1 shadow-md ring-1 ring-foreground/10; }
+main .um-popover button { @apply rounded-md px-2 font-normal hover:bg-accent; }
+
+/* Skeleton */
+.sk { @apply animate-pulse rounded-md bg-border; background-image: none; }

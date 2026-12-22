@@ -1,0 +1,13 @@
+# Not part of the website; everything uploaded is publicly viewable.
+.env*
+.git
+.vercel
+supabase
+tests
+*.sql
+# Full-size originals; the site uses the -web copies.
+/assets/originals
+Architecture
+FOLDER-STRUCTURE.md
+# Source of assets/ui; only the built files are needed.
+/ui

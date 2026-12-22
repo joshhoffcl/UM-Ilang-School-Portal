@@ -1,0 +1,45 @@
+/* Tailwind for the pages drawn with shadcn/ui. Its page-wide reset is left out so pages not moved yet keep their look, and
+   utilities are marked important because assets/styles/style.css is not in a layer and would otherwise win. */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities) source("./") important;
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./portal.css";
+
+@custom-variant dark (&:is([data-theme="dark"] *));
+
+/* shadcn/ui colour names, taken from the portal's own variables, so light and dark follow the theme button. */
+@theme inline {
+    --font-sans: var(--sans);
+    --font-heading: var(--head);
+    --radius-md: var(--radius-xs);
+    --radius-lg: var(--radius-sm);
+    --radius-xl: var(--radius);
+    --color-background: var(--surface);
+    --color-foreground: var(--text);
+    --color-card: var(--surface);
+    --color-card-foreground: var(--text);
+    --color-popover: var(--surface);
+    --color-popover-foreground: var(--text);
+    --color-primary: var(--btn);
+    --color-primary-foreground: var(--on-btn);
+    --color-secondary: var(--surface-2);
+    --color-secondary-foreground: var(--text);
+    --color-muted: var(--surface-2);
+    --color-muted-foreground: var(--muted);
+    --color-accent: var(--surface-2);
+    --color-accent-foreground: var(--text);
+    --color-destructive: var(--alert);
+    --color-border: var(--line);
+    --color-input: color-mix(in srgb, var(--text) 45%, var(--line));
+    --color-ring: var(--focus-ring);
+}
+
+/* What the skipped reset would have done, only inside shadcn/ui pages. */
+.ui, .ui * { box-sizing: border-box; }
+:where(.ui *) { border-color: var(--line); }
+.ui button[data-slot] { height: auto; padding: 0; background: transparent; color: inherit; font-size: inherit; }
+.ui input { font-family: inherit; }
+.ui [data-slot="table"] { border-collapse: collapse; }
+.ui [data-slot="table"] :is(th, td) { background: none; border-width: 0; text-transform: none; letter-spacing: normal; }

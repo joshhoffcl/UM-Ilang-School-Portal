@@ -1,0 +1,8 @@
+# Files and folders git should not track.
+
+# Vercel deployment settings (created by the Vercel CLI).
+.vercel
+# Environment files, which may hold secret keys.
+.env*
+# Installed packages (npm install in ui).
+node_modules

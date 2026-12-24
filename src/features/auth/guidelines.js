@@ -5,6 +5,7 @@
 // the account right after sign-in.
 //
 // TO UPDATE THE WORDING: edit GUIDELINES below. Only this object holds the text; the page layout reads it.
+//   - "Privacy and Data Protection" is also on the public page privacy.html: change both (a test compares them).
 //   - Each item is { heading, text, points, after }: text may hold several paragraphs, separated by a blank line;
 //     points (optional) is a list shown as bullets under the text; after (optional) is more text under the bullets.
 //   - To ask everyone to accept again, change version here AND in the database, with a new migration that repeats

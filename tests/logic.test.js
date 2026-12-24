@@ -201,3 +201,15 @@ test("days waiting counts calendar days", function () {
     assert.equal(L.daysWaiting("2026-12-21T23:50:00", "2026-12-22T00:10:00"), "1 day");
     assert.equal(L.daysWaiting("2026-12-13T12:00:00", "2026-12-22T09:00:00"), "9 days");
 });
+
+test("the privacy page repeats the agreement word for word", function () {
+    const read = function (file) { return require("node:fs").readFileSync(require("node:path").join(__dirname, "..", file), "utf8"); };
+    const source = read("src/features/auth/guidelines.js");
+    const start = source.indexOf("const GUIDELINES = {");
+    const guidelines = new Function(source.slice(start, source.indexOf("};", start) + 2) + "return GUIDELINES;")();
+    const section = guidelines.disclaimer.find(function (item) { return item.heading === "Privacy and Data Protection"; });
+    const page = read("privacy.html");
+    [section.heading, section.text, section.after].concat(section.points).forEach(function (text) {
+        assert.ok(page.includes(">" + text + "<"), text);
+    });
+});

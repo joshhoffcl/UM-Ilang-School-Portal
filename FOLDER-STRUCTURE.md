@@ -4,7 +4,8 @@ EduCentral is plain HTML, CSS and JavaScript with a Supabase backend. There is n
 
 ```text
 school-portal-v2/
-├── index.html                  The only page. Loads every script, in order.
+├── index.html                  The portal. Loads every script, in order.
+├── privacy.html                Public privacy page, linked from Google's sign-in window for Google Sheets
 ├── assets/
 │   ├── images/                 Images the site uses
 │   ├── originals/              Full-size originals (not published)

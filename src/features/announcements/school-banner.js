@@ -1,11 +1,11 @@
 // school-banner.js: the slideshow of school photos at the top of the Announcements page.
 
 // To change the photos, replace these files (wide ones, about 1600 by 500) or add more lines.
-// These three are temporary crops of the campus photo.
+// All three are cut from campus-web-large.jpg so the signs stay in view on phones and wide screens.
 const BANNER_SLIDES = [
     { src: "assets/images/banner-1.jpg", alt: "The UM Ilang High School name on the campus roof sign" },
     { src: "assets/images/banner-2.jpg", alt: "The UM 80 anniversary sign in front of the school building" },
-    { src: "assets/images/banner-3.jpg", alt: "Flowers in the school garden beside the UM 80 sign" }
+    { src: "assets/images/banner-3.jpg", alt: "Potted bougainvillea in the school garden" }
 ];
 const BANNER_MS = 6000;
 

@@ -87,15 +87,28 @@ function readImageFile(file) {
 // Home and sets
 // ======================================================================
 // Opens the Flashcards & Quiz page.
-function renderStudy() {
+async function renderStudy() {
     ensureStudyData();
-    studyHome("sets");
+    const wanted = pendingStudyOpen;
+    pendingStudyOpen = "";
+    studyFolderId = "";
     if (studySyncedFor !== currentUserId) {
         syncStudySets(false);
     }
+    loadStudyShares().then(renderStudySetCards);
+    await studyHome(wanted ? "shared" : "sets");
+    // Still on the list a notification led to: go on to its set.
+    if (wanted && studyShared && document.getElementById("study-shared-list")) {
+        if (findSet(wanted)) {
+            studyOpenSet(wanted);
+        } else {
+            toast("That set is no longer shared with you.", "info");
+        }
+    }
 }
 
-// Home screen with tabs: "sets" (the user's sets), "shared" (sets other people shared) or "history" (past quizzes).
+// Home screen with tabs: "sets" (the user's sets), "shared" (sets other people shared), "folders" or "history" (past
+// quizzes). Resolves once the tab is drawn.
 function studyHome(tab) {
     const content = studyContent();
 
@@ -107,7 +120,8 @@ function studyHome(tab) {
 
         <div class="tabs study-tabs">
             <button type="button" class="tab ${tab === "sets" ? "active" : ""}" data-study="tab" data-id="sets">My sets</button>
-            <button type="button" class="tab ${tab === "shared" ? "active" : ""}" data-study="tab" data-id="shared">Shared with me</button>
+            <button type="button" class="tab ${tab === "shared" ? "active" : ""}" data-study="tab" data-id="shared">Shared with me${noticeBadge("study:shared")}</button>
+            <button type="button" class="tab ${tab === "folders" ? "active" : ""}" data-study="tab" data-id="folders">Folders</button>
             <button type="button" class="tab ${tab === "history" ? "active" : ""}" data-study="tab" data-id="history">Quiz history</button>
         </div>
 
@@ -117,7 +131,9 @@ function studyHome(tab) {
     if (tab === "history") {
         renderStudyHistory();
     } else if (tab === "shared") {
-        renderSharedSets();
+        return renderSharedSets();
+    } else if (tab === "folders") {
+        return renderStudyFolders();
     } else {
         document.getElementById("study-tab").innerHTML = `
             <div class="study-toolbar">
@@ -141,12 +157,12 @@ function studyStack(set, sharedBy) {
     const learning = stillLearning(set).length;
     const depth = count >= 25 ? 3 : count >= 10 ? 2 : count >= 2 ? 1 : 0;
     const note = sharedBy ? "By " + safe(sharedBy) : [
-        set.shared ? "Shared with " + shareAudience() : "",
+        sharedWithText(set) ? "Shared with " + sharedWithText(set) : "",
         learning ? learning + " still learning" : ""
     ].filter(Boolean).join(" · ");
     return `
         <li class="stack" data-depth="${depth}">
-            <p class="stack-head"><span>${safe(set.subject || "General")}</span><span>${plural(count, "card")}</span></p>
+            <p class="stack-head"><span>${safe(set.subject || "General")}</span>${sharedBy ? noticeBadge("study:" + set.id) : ""}<span>${plural(count, "card")}</span></p>
             <h3><button type="button" class="stack-open" data-study="open" data-id="${set.id}">${safe(set.title)}</button></h3>
             <div class="stack-foot">
                 <span>${note}</span>
@@ -188,87 +204,170 @@ function renderStudySetCards() {
     box.innerHTML = `<ul class="stack-grid">${sets.map(function (set) { return studyStack(set); }).join("")}</ul>`;
 }
 
-// Who sees a set this user shares: teachers and administrators share with every account, students with students
-// of their own grade level (the database enforces both).
+// Who the user's own sets are shared with: set id -> { people: [ids], classes: [ids] }.
+let studyShares = {};
+
+async function loadStudyShares() {
+    const { data, error } = await supabaseClient.from("study_shares").select("set_id, user_id, class_id");
+    if (error) {
+        return;
+    }
+    studyShares = {};
+    data.forEach(function (row) {
+        const to = studyShares[row.set_id] = studyShares[row.set_id] || { people: [], classes: [] };
+        (row.user_id ? to.people : to.classes).push(row.user_id || row.class_id);
+    });
+}
+
+// "all classmates, 1 section, 2 people", or "" when a set is private.
+function sharedWithText(set) {
+    const to = studyShares[set.id] || { people: [], classes: [] };
+    return [
+        set.shared ? shareAudience() : "",
+        to.classes.length ? plural(to.classes.length, "section") : "",
+        to.people.length ? to.people.length + (to.people.length === 1 ? " person" : " people") : ""
+    ].filter(Boolean).join(", ");
+}
+
+// The widest choice: teachers and administrators can share with every account, students with students of their own
+// grade level (the database enforces both).
 function shareAudience() {
-    return currentRole === "student" ? "classmates" : "everyone";
+    return currentRole === "student" ? "all classmates" : "everyone";
 }
 
 // On the owner's set page: who can see the set, and the button that changes it.
 function sharePanel(set) {
-    const audience = shareAudience();
-    const who = audience === "everyone" ? "Every student and teacher" : "Students of your grade level";
-    const text = set.shared ? who + " can review, quiz and copy it. Only you can change it."
-        : set.cards.length ? "If you share it, " + who.charAt(0).toLowerCase() + who.slice(1) + " can review, quiz and copy it, but not change it."
+    const to = sharedWithText(set);
+    const text = to ? "They can review, quiz and copy it. Only you can change it."
+        : set.cards.length ? "Share it with one person, several people or a whole section. They can review, quiz and copy it, but not change it."
         : "Add a card first, then you can share this set.";
     return `
-        <section class="study-share ${set.shared ? "is-shared" : ""}" aria-label="Sharing">
+        <section class="study-share ${to ? "is-shared" : ""}" aria-label="Sharing">
             <svg class="ico" aria-hidden="true"><use href="#i-users"/></svg>
-            <p><strong>${set.shared ? "Shared with " + audience : "Only you can see this set"}</strong>${text}</p>
-            <button type="button" class="${set.shared ? "ghost" : "study-second"}" data-study="share" data-id="${set.id}" ${set.shared || set.cards.length ? "" : "disabled"}>${set.shared ? "Stop sharing" : "Share with " + audience}</button>
+            <p><strong>${to ? "Shared with " + to : "Only you can see this set"}</strong>${text}</p>
+            <button type="button" class="${to ? "ghost" : "study-second"}" data-study="share" data-id="${set.id}" ${to || set.cards.length ? "" : "disabled"}>${to ? "Change sharing" : "Share"}</button>
         </section>
     `;
 }
 
-// Turns sharing on or off for one of the user's sets. It only counts once the account has it, so a failed
-// upload puts the set back as it was and says so.
-async function toggleShareSet(id, button) {
+// Chooses who a set is shared with. The database keeps the list and says who this user may share with.
+async function openShareDialog(id, button) {
     const set = studySets.find(function (s) { return s.id === id; });
     if (!set) {
         return;
     }
-    const share = !set.shared;
     button.disabled = true;
-    button.textContent = share ? "Sharing..." : "Stopping...";
-
-    set.shared = share;
-    set.updatedAt = new Date().toISOString();
-    const saved = await cloudSaveSet(set);
-    if (!saved) {
-        set.shared = !share;
+    const saved = set.synced || await cloudSaveSet(set);
+    const [targets] = saved ? await Promise.all([supabaseClient.rpc("study_share_targets"), loadStudyShares()]) : [{ error: true }];
+    const now = studyShares[id] || { people: [], classes: [] };
+    // Someone who left the sender's class stays listed until they are unticked.
+    const listed = (targets.data || []).map(function (t) { return t.id; });
+    const gone = now.people.filter(function (p) { return !listed.includes(p); });
+    const labels = await personLabels(gone);
+    button.disabled = false;
+    if (targets.error) {
+        toast("Could not open sharing. A set must be saved to your account first, so check your connection and try again.");
+        return;
     }
-    saveStudySets();
-    if (saved) {
-        toast(share ? "\"" + set.title + "\" is now shared with " + shareAudience() + "." : "\"" + set.title + "\" is private again.", false);
-    } else {
-        toast(share ? "This set could not be shared. Check your connection and try again."
-            : "Sharing could not be stopped, so others can still see this set. Check your connection and try again.");
-    }
-
-    // Redraw only when this set's page is still the one on screen.
-    if (button.isConnected) {
-        studyOpenSet(id);
-        document.querySelector('[data-study="share"]').focus({ preventScroll: true });
-    }
+    const rows = targets.data.concat(
+        gone.map(function (p) { return { kind: "person", id: p, name: labels[p] || "Someone at school", detail: "" }; }),
+        now.classes.filter(function (c) { return !listed.includes(c); }).map(function (c) { return { kind: "section", id: c, name: "A section you are no longer in", detail: "" }; }));
+    const list = function (kind, label, on) {
+        const mine = rows.filter(function (t) { return t.kind === kind; })
+            .sort(function (a, b) { return on.includes(b.id) - on.includes(a.id); });  // the chosen ones first
+        return mine.length ? `<fieldset class="check-list"><legend>${label}</legend><div class="pick-list">${mine.map(function (t) {
+            return `<label><input type="checkbox" name="${kind}" value="${safeAttr(t.id)}"${on.includes(t.id) ? " checked" : ""}>
+                <span>${safe(t.name)}${t.detail ? `<small class="hint">${safe(t.detail)}</small>` : ""}</span></label>`;
+        }).join("")}</div></fieldset>` : "";
+    };
+    const dialog = openAppDialog("Share " + set.title, `
+        <form class="app-dialog-form" novalidate>
+            <label class="search-field">${classIcon("search")}<input type="search" name="find" placeholder="Search sections and people" aria-label="Search sections and people" autocomplete="off"></label>
+            ${list("section", "Sections", now.classes)}
+            ${list("person", "People", now.people)}
+            <fieldset class="check-list"><legend>Everyone</legend>
+                <label><input type="checkbox" name="everyone"${set.shared ? " checked" : ""}> <span>${currentRole === "student" ? "All students of my grade level" : "Every student and teacher"}<small class="hint">They find it under Shared with me. Only the people and sections chosen above get a notification.</small></span></label>
+            </fieldset>
+            <p class="field-error" role="alert"></p>
+            <div class="app-dialog-actions">
+                <button type="button" class="ghost" data-dialog-cancel>Cancel</button>
+                <button type="submit">Save sharing</button>
+            </div>
+        </form>`);
+    const form = dialog.querySelector("form");
+    const error = form.querySelector(".field-error");
+    form.querySelector("[data-dialog-cancel]").addEventListener("click", function () { dialog.close(); });
+    form.elements.find.addEventListener("input", function (event) {
+        const q = event.target.value.trim().toLowerCase();
+        form.querySelectorAll(".pick-list label").forEach(function (label) {
+            label.hidden = !label.textContent.toLowerCase().includes(q);
+        });
+    });
+    form.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        const picked = function (kind) {
+            return Array.from(form.querySelectorAll('[name="' + kind + '"]:checked')).map(function (b) { return b.value; });
+        };
+        const submit = form.querySelector('button[type="submit"]');
+        submit.disabled = true;
+        const { error: shareError } = await supabaseClient.rpc("share_study_set", { p_set: id, p_users: picked("person"), p_classes: picked("section") });
+        let done = !shareError;
+        // The set only counts as shared with everyone once the account has it.
+        if (done && form.elements.everyone.checked !== set.shared) {
+            const before = set.updatedAt;
+            set.shared = !set.shared;
+            set.updatedAt = new Date().toISOString();
+            done = await cloudSaveSet(set);
+            if (!done) {
+                set.shared = !set.shared;
+                set.updatedAt = before;
+            }
+        }
+        await loadStudyShares();
+        submit.disabled = false;
+        if (!done) {
+            error.textContent = shareError && shareError.code === "42501" ? shareError.message : "Could not save the sharing. Check your connection and try again.";
+            return;
+        }
+        dialog.close();
+        const to = sharedWithText(set);
+        toast("\"" + set.title + "\" is now " + (to ? "shared with " + to + "." : "private."), "success");
+        if (document.querySelector('[data-study="share"][data-id="' + id + '"]')) {
+            studyOpenSet(id);
+        }
+    });
 }
 
-// Sets other people shared: from teachers to everyone, and from students to their own grade level. Row level
-// security returns only those this account may see.
+// Sets other people shared with this user: by name, through a section, or with everyone. Row level security returns
+// only those this account may see.
 // shortcut: loads every shared set with its cards and pictures; load the cards on open if this list gets slow.
-async function renderSharedSets() {
-    const box = document.getElementById("study-tab");
-    box.innerHTML = `<p class="hint study-lead">You can review these sets, take a quiz or save your own copy.</p><div id="study-shared-list" aria-busy="true">${classSkeleton("rows", 3)}</div>`;
+async function loadSharedSets() {
     const owner = currentUserId;
     const { data, error } = await supabaseClient.from("study_sets").select("*")
-        .eq("shared", true).neq("user_id", owner).order("updated_at", { ascending: false });
+        .neq("user_id", owner).order("updated_at", { ascending: false });
     if (owner !== currentUserId) {
         return;
     }
-    studySharedError = Boolean(error);
-    studyShared = error ? [] : data.map(normalizeSet).filter(Boolean);
-    const labels = await personLabels(studyShared.map(function (s) { return s.ownerId; }));
+    studyShared = error ? null : data.map(normalizeSet).filter(Boolean);
+    await personLabels((studyShared || []).map(function (s) { return s.ownerId; }));
+}
+
+async function renderSharedSets() {
+    const box = document.getElementById("study-tab");
+    box.innerHTML = `<p class="hint study-lead">You can review these sets, take a quiz or save your own copy.</p><div id="study-shared-list" aria-busy="true">${classSkeleton("rows", 3)}</div>`;
+    await loadSharedSets();
     const list = document.getElementById("study-shared-list");
     if (!list) {
         return;
     }
     list.setAttribute("aria-busy", "false");
-    if (studySharedError) {
+    if (!studyShared) {
         list.innerHTML = classState("error", "cards", "Could not load shared sets", "Check your connection and try again.",
             `<button type="button" class="ghost" data-study="tab" data-id="shared">Try again</button>`);
         return;
     }
     if (!studyShared.length) {
-        list.innerHTML = classState("empty", "cards", "Nothing shared with you yet", "To share one of your sets, open it and choose Share with " + shareAudience() + ".",
+        list.innerHTML = classState("empty", "cards", "Nothing shared with you yet", "To share one of your sets, open it and choose Share.",
             `<button type="button" class="ghost" data-study="tab" data-id="sets">Go to my sets</button>`);
         return;
     }
@@ -276,7 +375,7 @@ async function renderSharedSets() {
     list.innerHTML = [["From teachers", "teacher"], ["From classmates", "student"], ["Other sets", undefined]].map(function (group) {
         const sets = studyShared.filter(function (set) { return personRoleCache[set.ownerId] === group[1]; });
         return !sets.length ? "" : `<h3 class="study-group">${group[0]}</h3><ul class="stack-grid">${sets.map(function (set) {
-            return studyStack(set, labels[set.ownerId] || "someone at school");
+            return studyStack(set, personLabelCache[set.ownerId] || "someone at school");
         }).join("")}</ul>`;
     }).join("");
 }

@@ -1,14 +1,14 @@
 // photos.js: shared photo helpers (used by Lost and Found, Reports and profile pictures). Photos are shrunk in the browser,
 // uploaded to Supabase Storage, and shown through short-lived signed links.
 
-// Resizes an image so its longest side is at most 1280px and returns it as a JPEG blob (smaller uploads).
-function shrinkImage(file) {
+// Resizes an image so its longest side is at most 1280px (or longest) and returns it as a JPEG blob (smaller uploads).
+function shrinkImage(file, longest) {
     return new Promise(function (resolve, reject) {
         const image = new Image();
         const url = URL.createObjectURL(file);
 
         image.onload = function () {
-            const scale = Math.min(1, 1280 / Math.max(image.width, image.height));
+            const scale = Math.min(1, (longest || 1280) / Math.max(image.width, image.height));
             const canvas = document.createElement("canvas");
             canvas.width = Math.round(image.width * scale);
             canvas.height = Math.round(image.height * scale);
@@ -80,6 +80,15 @@ function photoThumb(url, big) {
 
     return `<a href="${url}" target="_blank" rel="noopener"><img class="thumb${big ? " big" : ""}" src="${url}" alt="Photo"></a>`;
 }
+
+// Shows a photo at full size over the page. Any button with data-photo-full opens the image inside it.
+document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-photo-full]");
+    const image = button && button.querySelector("img");
+    if (image && image.src) {
+        openAppDialog(image.alt || "Photo", `<img class="photo-full" src="${safeAttr(image.src)}" alt="${safeAttr(image.alt)}">`, "lg").classList.add("is-photo");
+    }
+});
 
 // Photo links stop working after an hour. Shortly before that each one reads as empty, so a page redrawn later
 // never requests a dead link. Checked on use, not with a timer, because timers can pause while a laptop sleeps.

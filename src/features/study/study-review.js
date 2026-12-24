@@ -22,6 +22,9 @@ function startReview(id, cards) {
         return;
     }
     studyActiveSetId = id;
+    if (!ownsSet(set)) {
+        ackNotices("study:" + id);
+    }
     // sorted: card id -> true for Got it, false for Still learning.
     studyReview = { setId: id, cards: cards && cards.length ? cards : set.cards.slice(), index: 0, flipped: false, sorted: {} };
     renderReview();

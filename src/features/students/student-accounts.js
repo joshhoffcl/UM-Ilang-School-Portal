@@ -6,8 +6,36 @@
 let studentList = [];
 let studentPhotos = {};
 
-// The student open in the right-hand pane (id = their user_id).
+// The student open in the right-hand pane (id = their user_id), and the sections to move them to.
 const studentView = { mode: "student", id: null };
+let studentSections = [];
+
+// Options for a section picker, from the sections in Class Management; the value is the class id.
+function sectionChoices(sections, current) {
+    const same = function (name) { return name.trim().toLowerCase() === String(current || "").trim().toLowerCase(); };
+    return (sections.some(function (s) { return same(s.name); }) ? "" : `<option value="">${safe(current) || "No section yet"}</option>`)
+        + sections.map(function (s) {
+            return `<option value="${safeAttr(s.class_id)}"${same(s.name) ? " selected" : ""}>${safe(s.name)}${s.grade_level ? " · Grade " + s.grade_level : ""}${s.strand ? " " + safe(s.strand) : ""}</option>`;
+        }).join("");
+}
+
+// A temporary password that stays hidden until its eye button is pressed.
+const SECRET_DOTS = "•".repeat(10);
+function secretHtml(password) {
+    return `<span class="secret"><code>${SECRET_DOTS}</code><button type="button" class="icon-btn" data-secret="${safeAttr(password)}" aria-pressed="false" aria-label="Show password" title="Show password">${classIcon("eye")}</button></span>`;
+}
+document.addEventListener("click", function (event) {
+    const button = event.target.closest("[data-secret]");
+    if (!button) {
+        return;
+    }
+    const show = button.getAttribute("aria-pressed") !== "true";
+    button.previousElementSibling.textContent = show ? button.dataset.secret : SECRET_DOTS;
+    button.setAttribute("aria-pressed", String(show));
+    button.title = show ? "Hide password" : "Show password";
+    button.setAttribute("aria-label", button.title);
+    button.innerHTML = classIcon(show ? "eye-off" : "eye");
+});
 
 // Random 10-character temporary password without look-alike characters.
 function makePassword() {
@@ -115,9 +143,10 @@ function drawStudentDetail() {
             <div class="ws-field">
                 <label for="st-section">Move this student to another section</label>
                 <div class="st-inline">
-                    <input type="text" id="st-section" data-section-for="${row.user_id}" value="${safe(row.section)}">
-                    <button type="button" data-student-save="${row.user_id}">Save section</button>
+                    <select id="st-section">${sectionChoices(studentSections, row.section)}</select>
+                    <button type="button" data-student-save="${row.user_id}">Move student</button>
                 </div>
+                <p class="hint">They move to that section in Class Management too. Attendance and scores stay with the old section.</p>
             </div>
         </div>
         <div class="ws-form">
@@ -276,7 +305,7 @@ function showGeneratedAccounts(result) {
         ${ok.length ? `<div class="table-wrap"><table>
             <thead><tr><th scope="col">#</th><th scope="col">Username</th><th scope="col">Login email</th><th scope="col">Password</th></tr></thead>
             <tbody>${ok.map(function (r, i) {
-                return labelCells(["#", "Username", "Login email", "Password"], `<tr><td>${i + 1}</td><td><code>${safe(r.username)}</code></td><td><code>${safe(r.email)}</code></td><td><code>${safe(r.password)}</code></td></tr>`);
+                return labelCells(["#", "Username", "Login email", "Password"], `<tr><td>${i + 1}</td><td><code>${safe(r.username)}</code></td><td><code>${safe(r.email)}</code></td><td>${secretHtml(r.password)}</td></tr>`);
             }).join("")}</tbody>
         </table></div>` : ""}
         <div class="app-dialog-actions">
@@ -299,7 +328,10 @@ function showGeneratedAccounts(result) {
 
 // Loads all student accounts (student_directory database function).
 async function loadStudentDirectory() {
-    const { data, error } = await supabaseClient.rpc("student_directory");
+    const [{ data, error }, sections] = await Promise.all([
+        supabaseClient.rpc("student_directory"),
+        supabaseClient.rpc("section_options")
+    ]);
 
     const list = document.getElementById("student-directory");
     if (!list) {
@@ -313,6 +345,7 @@ async function loadStudentDirectory() {
     }
 
     studentList = data;
+    studentSections = sections.data || [];
     drawStudentDirectory();
     // Profile pictures arrive after the table so a slow storage call never hides the directory.
     studentPhotos = await idPhotoUrls(data.map(function (row) { return row.user_id; }));
@@ -368,19 +401,24 @@ document.addEventListener("click", async function (event) {
     const save = event.target.closest("[data-student-save]");
 
     if (save) {
-        const input = document.querySelector('[data-section-for="' + save.dataset.studentSave + '"]');
-
-        const { error } = await supabaseClient.rpc("set_student_section", {
-            p_user: save.dataset.studentSave,
-            p_section: input.value
-        });
-
-        if (error) {
-            toast("Could not save the section. Please try again.");
+        const pick = document.getElementById("st-section");
+        const student = studentList.find(function (row) { return row.user_id === save.dataset.studentSave; });
+        const target = studentSections.find(function (s) { return s.class_id === pick.value; });
+        if (!student || !target || target.name === student.section) {
+            toast("Choose another section first.", "info");
             return;
         }
 
-        toast("Section saved.", false);
+        save.disabled = true;
+        const { error } = await supabaseClient.rpc("move_student", { p_user: student.user_id, p_class: target.class_id });
+        save.disabled = false;
+
+        if (error) {
+            toast(/^(42501|P0002)$/.test(error.code) ? error.message : "Could not move the student. Please try again.");
+            return;
+        }
+
+        toast(student.full_name + " is now in " + target.name + ".", "success");
         loadStudentDirectory();
         return;
     }
@@ -426,7 +464,7 @@ document.addEventListener("click", async function (event) {
         }
 
         document.getElementById("student-reset-note").innerHTML = `
-            <p class="status good">New password for ${safe(student.full_name)}: <span class="code">${safe(password)}</span> (shown only once)</p>
+            <p class="status good">New password for ${safe(student.full_name)}: ${secretHtml(password)} (available only until you leave this student)</p>
         `;
     }
 });

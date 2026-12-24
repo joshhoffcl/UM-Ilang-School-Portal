@@ -129,10 +129,15 @@ document.addEventListener("click", async function (event) {
         return;
     }
 
-    // Open a saved attendance sheet.
+    // Choose a saved attendance sheet, then open it.
+    if (target.closest("[data-att-saved]")) {
+        openSavedSheets();
+        return;
+    }
     const attDay = target.closest("[data-att-day]");
     if (attDay) {
         document.getElementById("att-date").value = attDay.dataset.attDay;
+        attDay.closest("dialog").close();
         loadAttendance();
         return;
     }
@@ -331,44 +336,41 @@ document.addEventListener("click", async function (event) {
         return;
     }
 
-    // Student: start a task (In progress), mark it done (Completed), or unsubmit it (back to In progress).
+    // Student: mark a task done (Completed), or unsubmit it.
     const taskStep = target.closest("[data-task-step]");
     if (taskStep) {
         const id = taskStep.dataset.id;
         const step = taskStep.dataset.taskStep;
-        if (step === "undo" && !await askConfirm("Unsubmit this task? It will show as In progress until you mark it done again.")) {
+        if (step === "undo" && !await askConfirm("Unsubmit this task? It will no longer count as completed until you mark it done again.")) {
             return;
         }
         taskStep.disabled = true;
         const table = supabaseClient.from("assignment_completions");
         // .select() so a change blocked by RLS (zero rows, no error) is reported as a failure.
-        const { data, error } = step === "start"
-            ? await table.insert({ assignment_id: id, student_id: currentUserId, completed_at: null }).select("assignment_id")
-            : step === "done"
-                ? await table.upsert({ assignment_id: id, student_id: currentUserId, completed_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" }).select("assignment_id")
-                : await table.update({ completed_at: null }).eq("assignment_id", id).eq("student_id", currentUserId).select("assignment_id");
+        const { data, error } = step === "done"
+            ? await table.upsert({ assignment_id: id, student_id: currentUserId, completed_at: new Date().toISOString() }, { onConflict: "assignment_id,student_id" }).select("assignment_id")
+            : await table.update({ completed_at: null }).eq("assignment_id", id).eq("student_id", currentUserId).select("assignment_id");
         taskStep.disabled = false;
         if (error || !data.length) {
             toast("Could not update the task. Please try again.");
             return;
         }
-        classDone.delete(id);
-        classStarted.delete(id);
-        (step === "done" ? classDone : classStarted).add(id);
-        toast(step === "done" ? "Marked as done." : step === "start" ? "Marked as in progress." : "Unsubmitted.", "success");
+        classDone[step === "done" ? "add" : "delete"](id);
+        toast(step === "done" ? "Marked as done." : "Unsubmitted.", "success");
         drawAssignments();
         drawTaskDetail(id);
         return;
     }
 
-    // Teacher: download the Class Overview or Attendance PDF.
+    // Teacher: download or export the class overview, student progress, scores or attendance (class-reports.js).
     const report = target.closest("[data-class-report]");
     if (report) {
-        if (report.dataset.classReport === "overview") {
-            openOverviewReport();
-        } else {
-            openAttendanceReport();
-        }
+        ({ overview: openOverviewReport, progress: openProgressExport, scores: openScoresExport, attendance: openAttendanceReport })[report.dataset.classReport](report.dataset.id);
+        return;
+    }
+
+    if (target.closest("[data-read-announcements]")) {
+        ackNotices("class:" + openClass.id + ":announcements");
         return;
     }
 

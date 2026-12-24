@@ -39,8 +39,7 @@ async function renderMySchedule() {
                 <p id="ms-summary">Loading your schedule...</p>
             </div>
         </div>
-        <div class="dash-grid">
-        <div class="dash-col">
+        <div class="ms-grid">
         <section class="panel">
             <div class="ms-bar">
                 <div class="ms-nav" role="group" aria-label="Change day">
@@ -54,12 +53,7 @@ async function renderMySchedule() {
             <div class="ms-week" id="ms-week" role="group" aria-label="This week"></div>
             <div id="ms-list" aria-busy="true">${classSkeleton("rows", 3)}</div>
         </section>
-        <section class="panel class-week-panel">
-            <div class="panel-head"><h3>Weekly schedule</h3></div>
-            <div id="week-classes">${classSkeleton("rows", 3)}</div>
-        </section>
-        </div>
-        <div class="dash-col">
+        <section class="panel" id="dashboard-calendar"></section>
             <section class="panel">
                 <div class="panel-head"><h3>Right now</h3></div>
                 <div class="schedule-now">
@@ -85,8 +79,10 @@ async function renderMySchedule() {
                 <div class="panel-head"><h3>Exam rooms</h3></div>
                 <div id="exam-list" aria-busy="true">${classSkeleton("rows", 2)}</div>
             </section>
-            <section class="panel" id="dashboard-calendar"></section>
-        </div>
+            <section class="panel ms-wide">
+                <div class="panel-head"><h3>Weekly schedule</h3></div>
+                <div id="week-classes">${classSkeleton("rows", 3)}</div>
+            </section>
         </div>
     `;
 
@@ -101,8 +97,9 @@ async function renderMySchedule() {
     renderCalendarPanel();
 
     const [{ data, error }, changes] = await Promise.all([
-        supabaseClient.from("schedules").select("*, rooms(name, building)"),
-        supabaseClient.from("schedule_changes").select("*, schedules(subject, section), rooms(name, building), events(title)")
+        supabaseClient.from("active_schedules").select("*, rooms(name, building)"),
+        supabaseClient.from("schedule_changes").select("*, schedules(subject, section), rooms(name, building), events(title)"),
+        loadSectionLevels()
     ]);
     if (currentPage !== "my-schedule") {
         return;
@@ -201,7 +198,7 @@ function drawMySchedule(quiet) {
             <div class="empty-state">
                 <svg class="ico" aria-hidden="true"><use href="#i-cal-clock"/></svg>
                 <strong>Nothing scheduled</strong>
-                <span>${msWeekday(msDate) === "Sun" ? "No classes on Sundays." : "No classes or events on this day."} Add your own events from the calendar on the Dashboard.</span>
+                <span>${msWeekday(msDate) === "Sun" ? "No classes on Sundays." : "No classes or events on this day."} Add your own events from the Personal Calendar.</span>
             </div>`;
         return;
     }
@@ -320,7 +317,7 @@ function drawMsBoxes(now) {
                 </div>
                 <span class="badge ${c.kind === "Suspension" ? "rejected" : "new"}">${safe(c.kind)}</span>
             </div>`;
-    }).join("") || classState("empty", "swap", "No upcoming changes", "Suspensions and room or time changes for your classes will appear here.");
+    }).join("") || classState("empty", "swap", "No upcoming changes", "Suspensions and time changes for your classes will appear here.");
 
     box("ms-summary").textContent = weekSummary(today.length,
         today.filter(function (row) { return timeMinutes(row.end_time) > now.minutes; }).length, weekCount, changes.length);

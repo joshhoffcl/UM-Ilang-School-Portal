@@ -43,6 +43,7 @@ async function openPostDialog(options) {
     let existing = [];
     let links = null;
     let loadedClasses = null;
+    let files = null;  // the images and files part (post-files.js)
 
     const fail = function (text, name) {
         error.textContent = text;
@@ -132,6 +133,9 @@ async function openPostDialog(options) {
             ${type === "school" ? audienceFieldHtml(p.audience) : ""}
             ${teacher && type !== "assignment" ? `<label class="check"><input type="checkbox" name="pinned"${p.pinned ? " checked" : ""}> Pin to top</label>` : ""}
         `;
+        const fileBox = document.createElement("div");
+        fields.appendChild(fileBox);
+        files = postFilePicker(fileBox, p.attachments);
         if (type === "change") {
             startChangeForm();
             return;
@@ -153,7 +157,7 @@ async function openPostDialog(options) {
     // Returns an error message, "" when saved, or null when the user cancelled a confirmation.
     const save = async function () {
         if (type === "change") {
-            return saveChange();
+            return saveChange(files);
         }
         const title = value("title");
         if (!title) {
@@ -172,11 +176,12 @@ async function openPostDialog(options) {
 
         if (type === "school") {
             post.audience = audienceValue(form);
+            post.attachments = await files.upload();
             // .select() so an update blocked by RLS (zero rows, no error) is reported as a failure.
             const { data, error: problem } = editing
                 ? await supabaseClient.from("announcements").update(post).eq("id", editing.id).select("id")
                 : await supabaseClient.from("announcements").insert(Object.assign(post, { class_id: null, created_by: currentUserId })).select("id");
-            return problem || !data.length ? "Could not save the announcement. Please try again." : "";
+            return postProblem(problem, data, "Could not save the announcement. Please try again.");
         }
 
         const sections = picked();
@@ -193,6 +198,7 @@ async function openPostDialog(options) {
         const group = editing ? editing.post_group : crypto.randomUUID();
 
         if (type === "class") {
+            post.attachments = await files.upload();
             return savePostToSections("announcements", Object.assign(post, { subject_id: subjectId }), sections, group, existing);
         }
         const task = {
@@ -207,6 +213,7 @@ async function openPostDialog(options) {
             }
             task.points = points ? Number(points) : null;
         }
+        task.attachments = await files.upload();
         return savePostToSections("assignments", task, sections, group, existing);
     };
 
@@ -217,6 +224,8 @@ async function openPostDialog(options) {
         let problem;
         try {
             problem = await save();
+        } catch (failure) {
+            problem = failure.message;  // a file could not be read or uploaded
         } finally {
             setBusy(submit, false);
         }
@@ -232,7 +241,7 @@ async function openPostDialog(options) {
         if (opts.done) {
             opts.done();
         } else if (currentPage === "announcements") {
-            loadFeed("ann-list", 0, true);
+            loadFeed();
         }
     });
 

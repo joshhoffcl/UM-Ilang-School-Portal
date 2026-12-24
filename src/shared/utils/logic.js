@@ -11,28 +11,28 @@ const SCHOOL_TIME_ZONE = "Asia/Manila";
 
 // Assignment progress for one student, in the order the Assignments list groups them.
 const TASK_STATUSES = [
-    { key: "not-started", label: "Upcoming" },
-    { key: "in-progress", label: "In progress" },
+    { key: "not-started", label: "Not Started" },
     { key: "submitted", label: "Completed" },
     { key: "overdue", label: "Past due" }
 ];
 
 // Permissions an administrator can set, grouped by module, with each role's default. The database
-// (perm_default and has_perm in the 20261220 migration) is the authority; keep this list in step with it.
+// (perm_default in the 20261225 migration) is the authority; keep this list in step with it.
 // teacherOnly / studentOnly: only offered for that kind of account. studentLabel: what it means for a student.
 const PERMISSIONS = [
     { module: "Announcements", key: "announcements.school", label: "Post announcements for the whole school", teacher: true, student: false, teacherOnly: true },
     { module: "Announcements", key: "announcements.post", label: "Post and edit class announcements", studentLabel: "Post and edit class announcements and assignments", studentNote: "For their own class only.", teacher: true, student: false },
     { module: "Announcements", key: "schedule_changes.post", label: "Post schedule changes", studentNote: "For their own section only.", teacher: true, student: false },
-    { module: "Classes", key: "classes.access", label: "Open Classes and post assignments", studentLabel: "Open Classes", teacher: true, student: true },
+    { module: "Class Management", key: "classes.access", label: "Manage Class Features", studentLabel: "Open Class Management", teacher: true, student: true },
     { module: "Event Calendar", key: "events.manage", label: "Add and edit school events", teacher: true, student: false },
     { module: "Lost and Found", key: "lost_found.post", label: "Report a lost or found item", teacher: true, student: true },
     { module: "Lost and Found", key: "lost_found.review", label: "Review and approve reported items", teacher: false, student: false, teacherOnly: true },
     { module: "Reports and Suggestions", key: "reports.submit", label: "Send reports and suggestions", teacher: true, student: true, studentOnly: true },
-    { module: "Reports and Suggestions", key: "reports.review", label: "Review and answer reports", teacher: true, student: false, teacherOnly: true },
+    { module: "Reports and Suggestions", key: "reports.review", label: "Review and answer reports", teacher: false, student: false, teacherOnly: true },
     { module: "Schedules and Rooms", key: "schedules.manage", label: "Add, change and remove class schedules, rooms and exams", teacher: true, student: false, teacherOnly: true },
     { module: "Student Accounts", key: "students.manage", label: "Create, reset and remove student accounts", teacher: true, student: false, teacherOnly: true },
-    { module: "Tutoring", key: "tutoring.post", label: "Offer tutoring sessions", teacher: true, student: true }
+    { module: "Tutoring", key: "tutoring.post", label: "Offer tutoring sessions", teacher: true, student: true },
+    { module: "Tutoring", key: "tutoring.review", label: "Approve or Reject Tutor Volunteers", teacher: false, student: false, teacherOnly: true }
 ];
 
 // Whether a profile has a permission: administrators have all; otherwise the administrator's setting or the role default.
@@ -73,7 +73,8 @@ function taskDeadline(task) {
 }
 
 // One student's status for one assignment.
-// completion: their assignment_completions row or nothing. completed_at set = Submitted; row with null = In progress.
+// completion: their assignment_completions row or nothing. completed_at set = Submitted. Older rows without it were
+// "started" by hand, which no longer exists, so they count as not started.
 // nowStamp: "YYYY-MM-DDTHH:MM" on the school clock. Submitted work stays Submitted after the deadline.
 function assignmentStatus(task, completion, nowStamp) {
     if (completion && completion.completed_at) {
@@ -83,7 +84,7 @@ function assignmentStatus(task, completion, nowStamp) {
     if (deadline && nowStamp > deadline) {
         return "overdue";
     }
-    return completion ? "in-progress" : "not-started";
+    return "not-started";
 }
 
 // The school clock now: { date: "YYYY-MM-DD", minutes: since midnight, day: "Mon".."Sun", stamp: "YYYY-MM-DDTHH:MM" }.
@@ -252,6 +253,62 @@ function daysWaiting(since, now) {
     return days < 1 ? "Today" : days === 1 ? "1 day" : days + " days";
 }
 
+// The badges one unread notice counts toward (its row in public.notifications), each cleared on its own when that
+// content is opened: "page:<page>" on the menu, "class:<id>" on a class and its overview, "class:<id>:<section>" on
+// one of its sections, "event:<id>", "lf:<tab>", "tutor:<tab>", and "study:<set id>" with "study:shared".
+const NOTICE_CLASS_SECTIONS = {
+    assignment: "assignments", submission: "assignments", score: "assignments",
+    announcement: "announcements", officer: "officers", "co-teacher": "teachers"
+};
+const NOTICE_TABS = {
+    "lf": "lf:posted", "lf-status": "lf:mine", "lf-review": "lf:pending",
+    "tutor": "tutor:available", "tutor-status": "tutor:mine", "tutor-review": "tutor:pending"
+};
+function noticeKeys(notice) {
+    const keys = [];
+    if (notice.link_page) {
+        keys.push("page:" + notice.link_page);
+    }
+    if (notice.class_id) {
+        keys.push("class:" + notice.class_id);
+        if (notice.link_page !== "classes") {
+            keys.push("page:classes");
+        }
+        if (NOTICE_CLASS_SECTIONS[notice.type]) {
+            keys.push("class:" + notice.class_id + ":" + NOTICE_CLASS_SECTIONS[notice.type]);
+        }
+    }
+    if (notice.type === "event") {
+        keys.push("event:" + notice.ref_id);
+    }
+    if (notice.type === "study") {
+        keys.push("study:shared", "study:" + notice.ref_id);
+    }
+    const tab = NOTICE_TABS[String(notice.dedupe_key || "").split(":")[0]];
+    return tab ? keys.concat(tab) : keys;
+}
+
+// Whether a suspension covers a class: that class, its section, or everyone at its level. level is "JHS", "SHS" or
+// unknown; a suspension for one level never touches a class whose level is not known.
+function suspensionCovers(change, row, level) {
+    if (change.schedule_id) {
+        return change.schedule_id === row.id;
+    }
+    if (change.section) {
+        return change.section === row.section;
+    }
+    return !change.audience || change.audience === "all" || change.audience === level;
+}
+
+// The questions from..to (counted from 1) of a set with total questions, as { from, to } or { error }.
+function questionRange(from, to, total) {
+    const whole = Number.isInteger(from) && Number.isInteger(to);
+    if (!whole || from < 1 || to > total) {
+        return { error: "Use whole numbers from 1 to " + total + "." };
+    }
+    return from > to ? { error: "The first question must not come after the last one." } : { from: from, to: to };
+}
+
 if (typeof module !== "undefined") {
-    module.exports = { groupReports, daysWaiting, updatePile, isValidClassLevel, CLASS_STRANDS, LOGIN_DOMAIN, TASK_STATUSES, PERMISSIONS, hasPermission, isValidUsername, loginEmail, taskDeadline, assignmentStatus, schoolNow, timeMinutes, currentClass, isNewPost, inDateRange, taskReportDate, daySummary, nextClass, dueTodos, weekSummary };
+    module.exports = { noticeKeys, suspensionCovers, questionRange, groupReports, daysWaiting, updatePile, isValidClassLevel, CLASS_STRANDS, LOGIN_DOMAIN, TASK_STATUSES, PERMISSIONS, hasPermission, isValidUsername, loginEmail, taskDeadline, assignmentStatus, schoolNow, timeMinutes, currentClass, isNewPost, inDateRange, taskReportDate, daySummary, nextClass, dueTodos, weekSummary };
 }

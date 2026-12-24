@@ -46,19 +46,10 @@ function areaRoom(area, rooms) {
 
 // Returns the suspension affecting a room's classes at the chosen time, if any.
 function roomSuspension(room, schedules, suspensions) {
-    let found = null;
-
-    schedules.some(function (schedule) {
-        if (schedule.room_id !== room.id) {
-            return false;
-        }
-        found = suspensions.find(function (change) {
-            return change.schedule_id === schedule.id || (change.section && change.section === schedule.section);
-        }) || null;
-        return Boolean(found);
-    });
-
-    return found;
+    const inRoom = schedules.filter(function (row) { return row.room_id === room.id; });
+    return suspensions.find(function (change) {
+        return inRoom.some(function (row) { return suspends(change, row); });
+    }) || null;
 }
 
 // Default time range: now until one hour from now.
@@ -75,7 +66,8 @@ function mapDefaultTimes() {
     return { start: start, end: end };
 }
 
-// Draws the map page: date/time controls, filters, the 2D/3D map, area chips and the details panel.
+// Draws the map page: the 2D/3D map with the chosen room's schedule beside it, and Room Availability (date and time,
+// filters, every room) below both.
 async function renderMap() {
     const content = document.getElementById("main-content");
     const times = mapDefaultTimes();
@@ -93,7 +85,7 @@ async function renderMap() {
         <h2>Campus Map</h2>
         <p>Pick a date and time, then tap a building or room to see if it is free and what is scheduled there.</p>
 
-        <div class="map-layout map-stack">
+        <div class="map-layout map-page">
         <div id="map-wrap" data-view="3d">
         <div id="map3d" class="map3d" tabindex="0" aria-label="3D campus map. Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom. Arrow keys pan, plus and minus zoom, R resets. Use the room list to pick a building with the keyboard."></div>
         <div class="map-scroll"><div id="map-box"></div></div>
@@ -109,6 +101,18 @@ async function renderMap() {
             <span><i class="sw pin"></i>Landmark</span>
         </div>
         </div>
+
+        <section class="panel map-room" aria-labelledby="map-room-h">
+            <div class="sched-banner">
+                <img src="assets/images/banner-2.jpg" alt="">
+                <div>
+                    <h3 id="map-room-h">Room Schedule</h3>
+                    <strong id="map-category"></strong>
+                    <span id="map-day"></span>
+                </div>
+            </div>
+            <div id="map-panel" tabindex="0" role="region" aria-labelledby="map-room-h"><p class="empty">Select a building on the map or in the list to see what is scheduled there.</p></div>
+        </section>
 
         <section class="panel map-avail" aria-labelledby="map-avail-h">
             <h3 id="map-avail-h">Room Availability</h3>
@@ -143,14 +147,9 @@ async function renderMap() {
             </div>
         </div>
 
-            <div class="map-avail-body">
-                <div id="map-panel"><div class="map-panel"><p class="empty">Select a building on the map or in the list to see its details.</p></div></div>
-                <div>
-                    <h4 class="sub">All rooms</h4>
-                    <div id="map-chips" class="map-chips"></div>
-                    <p id="map-none" class="empty" hidden>No rooms match these filters.</p>
-                </div>
-            </div>
+            <h4 class="sub">All rooms</h4>
+            <div id="map-chips" class="map-chips"></div>
+            <p id="map-none" class="empty" hidden>No rooms match these filters.</p>
         </section>
         </div>
     `;
@@ -283,10 +282,19 @@ async function refreshMap() {
             .eq("change_date", date)
             .eq("kind", "Suspension"),
         supabaseClient
-            .from("schedules")
+            .from("active_schedules")
             .select("id, room_id, section")
             .eq("day", day)
+            .lt("start_time", end)
+            .gt("end_time", start),
+        loadScheduleCategories(),
+        loadSectionLevels()
     ]);
+    if (!document.getElementById("map-category")) {
+        return;  // another page was opened meanwhile
+    }
+    document.getElementById("map-category").textContent = activeCategory().name;
+    document.getElementById("map-day").textContent = msLongDate(date);
 
     const data = availability.data;
     const error = availability.error;
@@ -302,7 +310,7 @@ async function refreshMap() {
     mapState = {};
 
     const wholeSchool = suspensions.find(function (change) {
-        return !change.schedule_id && !change.section;
+        return !change.schedule_id && !change.section && change.audience === "all";
     });
 
     MAP_AREAS.forEach(function (area) {
@@ -655,10 +663,10 @@ async function showMapPanel(key) {
     const roomId = state.room.id;
 
     const results = await Promise.all([
-        supabaseClient.from("schedules").select("id, subject, section, start_time, end_time").eq("room_id", roomId).eq("day", day),
+        supabaseClient.from("active_schedules").select("id, subject, section, start_time, end_time").eq("room_id", roomId).eq("day", day),
         supabaseClient.from("exam_assignments").select("subject, section, start_time, end_time").eq("room_id", roomId).eq("exam_date", date),
         supabaseClient.from("events").select("title, kind, start_time, end_time").eq("room_id", roomId).eq("event_date", date),
-        supabaseClient.from("schedule_changes").select("kind, reason, schedule_id, section").eq("change_date", date).eq("kind", "Suspension")
+        supabaseClient.from("schedule_changes").select("kind, reason, schedule_id, section, audience").eq("change_date", date).eq("kind", "Suspension")
     ]);
 
     if (selectedArea !== key) {
@@ -669,11 +677,7 @@ async function showMapPanel(key) {
     const suspensions = results[3].data || [];
 
     (results[0].data || []).forEach(function (row) {
-        const off = suspensions.some(function (change) {
-            return (!change.schedule_id && !change.section)
-                || change.schedule_id === row.id
-                || (change.section && change.section === row.section);
-        });
+        const off = suspensions.some(function (change) { return suspends(change, row); });
         items.push({ start: row.start_time, end: row.end_time, text: "Class: " + row.subject + " (" + row.section + ")", suspended: off });
     });
     (results[1].data || []).forEach(function (row) {
@@ -692,8 +696,6 @@ async function showMapPanel(key) {
         const badge = item.suspended ? ` <span class="badge rejected">Suspended</span>` : "";
         return `<tr${item.suspended ? ` class="suspended"` : ""}><td><span class="${cls}">${time12(item.start)} to ${time12(item.end)}</span></td><td><span class="${cls}">${safe(item.text)}</span>${badge}</td></tr>`;
     });
-
-    html += `<h3 class="sub" style="margin-top:16px">On ${date}</h3>`;
 
     if (state.status === "suspended") {
         html += suspendedNote;

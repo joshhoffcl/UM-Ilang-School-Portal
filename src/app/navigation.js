@@ -7,7 +7,7 @@
 const PAGE_TITLES = {
     dashboard: "Dashboard",
     announcements: "Announcements",
-    classes: "Classes",
+    classes: "Class Management",
     students: "Student Accounts",
     calendar: "Event Calendar",
     "my-schedule": "My Schedule",
@@ -98,7 +98,9 @@ function showPage(page) {
     window.scrollTo(0, 0);
 
     PAGE_RENDERERS[page]();
-    ackPageNotifications(page);
+    if (PAGES_READ_WHOLE.includes(page)) {
+        ackNotices("page:" + page);
+    }
 
     const heading = document.querySelector("#main-content h2");
     if (heading) {

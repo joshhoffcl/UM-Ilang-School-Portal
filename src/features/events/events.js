@@ -12,6 +12,8 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 let calYear = 0;
 let calMonth = 0;
 let canManageEvents = false;
+// The event a notification wants opened, by id.
+let pendingEventOpen = "";
 
 // Two-digit number, e.g. 7 becomes "07".
 function pad(number) {
@@ -46,6 +48,17 @@ async function renderCalendar() {
     // The same rule the database applies: the permission, or access given by a teacher.
     const { data: allowed } = await supabaseClient.rpc("can_manage_events");
     canManageEvents = Boolean(allowed);
+    const wanted = pendingEventOpen;
+    pendingEventOpen = "";
+    if (wanted) {
+        const { data } = await supabaseClient.from("events").select("event_date").eq("id", wanted).maybeSingle();
+        if (data) {
+            calYear = Number(data.event_date.slice(0, 4));
+            calMonth = Number(data.event_date.slice(5, 7)) - 1;
+        } else {
+            toast("That event is no longer on the calendar.", "info");
+        }
+    }
     if (currentPage !== "calendar") {
         return;
     }
@@ -119,7 +132,7 @@ async function renderCalendar() {
         access.addEventListener("click", openEventAccess);
     }
 
-    loadMonthEvents();
+    loadMonthEvents().then(function () { openEvent(wanted); });
 
     if (canManageEvents) {
         document.getElementById("event-form").addEventListener("submit", addEvent);
@@ -220,9 +233,11 @@ function drawGrid(events, lastDay) {
             return `<span class="cal-chip ${kindClass(e.kind)}" title="${safeAttr(e.title)}">${safe(e.title)}</span>`;
         }).join("") + (onDay.length > 2 ? `<span class="cal-more">+${onDay.length - 2} more</span>` : "");
 
-        // Each day is a button: it opens every event on that date with its full details.
+        // Each day is a button that opens its event, or the list to choose from when there are several. The count of new
+        // events on it clears one event at a time, as each is opened.
+        const badge = onDay.length ? noticeBadge(onDay.map(function (e) { return "event:" + e.id; }).join(" ")) : "";
         const label = classNiceDate(date) + (onDay.length ? ", " + onDay.length + (onDay.length === 1 ? " event" : " events") : ", no events");
-        cells += `<button type="button" class="cal-cell${date === today ? " today" : ""}${onDay.length ? " has-events" : ""}" data-cal-day="${date}" aria-label="${safeAttr(label)}"><span class="cal-day">${day}</span>${chips}</button>`;
+        cells += `<button type="button" class="cal-cell${date === today ? " today" : ""}${onDay.length ? " has-events" : ""}" data-cal-day="${date}" aria-label="${safeAttr(label)}"><span class="cal-day">${day}</span>${badge}${chips}</button>`;
     }
 
     document.getElementById("cal-grid").innerHTML = `<div class="cal-grid">${cells}</div>`;
@@ -231,40 +246,56 @@ function drawGrid(events, lastDay) {
 // The events of the month on screen, for the day dialog.
 let calEvents = [];
 
-// Opens one day's events with everything about each: description, time, place, audience, who posted it and when.
+// Opens a day: its event, or the list to choose from when there are several.
 function openCalendarDay(date) {
     const onDay = calEvents.filter(function (e) { return e.event_date === date; });
+    if (onDay.length === 1) {
+        openEvent(onDay[0].id);
+        return;
+    }
+    openAppDialog(new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
+        onDay.length ? `<ul class="event-picks">${onDay.map(function (e) {
+            return `<li><button type="button" class="ghost" data-event-open="${safeAttr(e.id)}"><span class="legend-dot cal-tone ${kindClass(e.kind)}" aria-hidden="true"></span>
+                <span><strong>${safe(e.title)}</strong><small>${safe(e.kind)} · ${eventTime(e)}</small></span>${noticeBadge("event:" + e.id)}</button></li>`;
+        }).join("")}</ul>` : `<p class="empty">No events on this date.</p>`);
+}
+
+// Opens one event of the month on screen with everything about it, which marks its notice as read.
+function openEvent(id) {
+    const e = calEvents.find(function (row) { return row.id === id; });
+    if (!e) {
+        return;
+    }
     const when = function (iso) {
         return new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
     };
-    openAppDialog(new Date(date + "T00:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }),
-        onDay.length ? `<div class="day-events">${onDay.map(function (e) {
-            const place = [e.rooms ? roomLabel(e.rooms) : "", e.location ? safe(e.location) : ""].filter(Boolean).join(" · ");
-            const text = [e.description, e.details].filter(Boolean).join("\n\n");
-            return `
-                <article class="day-event">
-                    <header>
-                        <span class="badge cal-tone ${kindClass(e.kind)}">${safe(e.kind)}</span>
-                        <h4>${safe(e.title)}</h4>
-                    </header>
-                    ${text ? `<p class="feed-full">${safe(text)}</p>` : `<p class="hint">No description.</p>`}
-                    <dl class="ws-facts">
-                        <div><dt>Date</dt><dd>${classNiceDate(e.event_date)}</dd></div>
-                        <div><dt>Time</dt><dd>${e.start_time ? time12(e.start_time) + (e.end_time ? " to " + time12(e.end_time) : "") : "All day"}</dd></div>
-                        ${place ? `<div><dt>Location</dt><dd>${place}</dd></div>` : ""}
-                        <div><dt>Audience</dt><dd>${safe(audienceLabel(e.audience))}</dd></div>
-                        <div><dt>Posted by</dt><dd>${safe(e.postedBy || "School staff")}</dd></div>
-                        <div><dt>Uploaded</dt><dd>${when(e.created_at)}</dd></div>
-                        ${e.updated_at && e.updated_at !== e.created_at ? `<div><dt>Last changed</dt><dd>${when(e.updated_at)}</dd></div>` : ""}
-                    </dl>
-                </article>`;
-        }).join("")}</div>` : `<p class="empty">No events on this date.</p>`, onDay.length ? "lg" : "md");
+    const place = [e.rooms ? roomLabel(e.rooms) : "", e.location ? safe(e.location) : ""].filter(Boolean).join(" · ");
+    const text = [e.description, e.details].filter(Boolean).join("\n\n");
+    openAppDialog(e.title, `
+        <span class="badge cal-tone ${kindClass(e.kind)}">${safe(e.kind)}</span>
+        ${text ? `<p class="feed-full">${safe(text)}</p>` : `<p class="hint">No description.</p>`}
+        <dl class="ws-facts">
+            <div><dt>Date</dt><dd>${classNiceDate(e.event_date)}</dd></div>
+            <div><dt>Time</dt><dd>${eventTime(e)}</dd></div>
+            ${place ? `<div><dt>Location</dt><dd>${place}</dd></div>` : ""}
+            <div><dt>Audience</dt><dd>${safe(audienceLabel(e.audience))}</dd></div>
+            <div><dt>Posted by</dt><dd>${safe(e.postedBy || "School staff")}</dd></div>
+            <div><dt>Uploaded</dt><dd>${when(e.created_at)}</dd></div>
+            ${e.updated_at && e.updated_at !== e.created_at ? `<div><dt>Last changed</dt><dd>${when(e.updated_at)}</dd></div>` : ""}
+        </dl>`, "lg");
+    ackNotices("event:" + id);
 }
 
 document.addEventListener("click", function (event) {
-    const day = currentPage === "calendar" && event.target.closest("[data-cal-day]");
+    if (currentPage !== "calendar") {
+        return;
+    }
+    const day = event.target.closest("[data-cal-day]");
+    const open = event.target.closest("[data-event-open]");
     if (day) {
         openCalendarDay(day.dataset.calDay);
+    } else if (open) {
+        openEvent(open.dataset.eventOpen);
     }
 });
 
@@ -278,7 +309,7 @@ function drawEventList(events) {
         return `
             <li class="event-item">
                 <div>
-                    <strong>${safe(row.title)}</strong>
+                    <button type="button" class="feed-open" data-event-open="${safeAttr(row.id)}">${safe(row.title)}</button> ${noticeBadge("event:" + row.id)}
                     <p class="feed-meta">${classNiceDate(row.event_date)} · ${eventTime(row)}${row.rooms ? " · " + roomLabel(row.rooms) : ""}</p>
                     ${row.details ? `<p class="event-details">${safe(row.details)}</p>` : ""}
                     <p class="hint"><span class="legend-dot cal-tone ${kindClass(row.kind)}" aria-hidden="true"></span>${safe(row.kind)}${row.audience && row.audience !== "all" ? " · " + safe(audienceLabel(row.audience)) : ""}${row.postedBy ? " · " + safe(row.postedBy) : ""}</p>

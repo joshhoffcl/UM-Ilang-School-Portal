@@ -56,9 +56,8 @@ async function loadClassTasks(force) {
         classStudentCount = results[4].count || 0;
     } else {
         classDoneCounts = null;
-        // A row with completed_at = Completed; a row without = In progress; no row = Upcoming (or Past due).
+        // A row with completed_at = Completed; anything else = Not Started (or Past due).
         classDone = done.error ? null : new Set(done.data.filter(function (row) { return row.completed_at; }).map(function (row) { return row.assignment_id; }));
-        classStarted = done.error ? null : new Set(done.data.filter(function (row) { return !row.completed_at; }).map(function (row) { return row.assignment_id; }));
     }
 
     classTasks = data;
@@ -69,17 +68,17 @@ async function loadClassTasks(force) {
 function tabAssignments() {
     const box = document.getElementById("class-tab");
     const access = classAccess;
-    // Students filter by their own progress; teachers by due date (their view spans every student).
-    const filters = access.teacher
-        ? [["all", "All"], ["upcoming", "Upcoming"], ["overdue", "Past due"], ["none", "No due date"]]
-        : [["all", "All"]].concat(TASK_STATUSES.map(function (s) { return [s.key, s.label]; }));
+    // Students filter by their own progress. A teacher's list spans every student, so it has no Completed.
+    const filters = [["all", "All"]].concat(TASK_STATUSES.filter(function (s) { return !access.teacher || s.key !== "submitted"; })
+        .map(function (s) { return [s.key, s.label]; }), access.teacher ? [["none", "No due date"]] : []);
     if (!filters.some(function (f) { return f[0] === classTaskFilter; })) {
-        classTaskFilter = classTaskFilter === "upcoming" ? "not-started" : "all";
+        classTaskFilter = "all";
     }
 
     box.innerHTML = `
         ${sectionHead("Assignments", "Loading tasks...",
-            access.assign ? `<button type="button" data-cw-post="assignment">${classIcon("plus")}New assignment</button>` : "")}
+            (access.teacher ? `<button type="button" class="ghost" data-class-report="scores">${classIcon("download")}Export scores</button>` : "") +
+            (access.assign ? `<button type="button" data-cw-post="assignment">${classIcon("plus")}New assignment</button>` : ""))}
 
         <div class="class-toolbar">
             <label class="search-field">
@@ -184,20 +183,11 @@ function drawAssignments() {
         return a.due_date.localeCompare(b.due_date);
     });
 
-    const studentView = !access.teacher && classDone && classStarted;
+    const studentView = !access.teacher && classDone;
     tasks.forEach(function (task) { task.status = taskState(task); });
 
     const shown = tasks.filter(function (task) {
-        if (studentView && classTaskFilter !== "all" && task.status !== classTaskFilter) {
-            return false;
-        }
-        if (classTaskFilter === "upcoming" && (task.due.days === null || task.status === "overdue")) {
-            return false;
-        }
-        if (classTaskFilter === "overdue" && task.status !== "overdue") {
-            return false;
-        }
-        if (classTaskFilter === "none" && task.due.key !== "none") {
+        if (classTaskFilter === "none" ? task.due.key !== "none" : classTaskFilter !== "all" && task.status && task.status !== classTaskFilter) {
             return false;
         }
         if (classTaskSubject !== "all" && task.subject_id !== classTaskSubject) {

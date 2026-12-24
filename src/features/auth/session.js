@@ -29,15 +29,9 @@ function enterPortal(userId, profile, page) {
         button.hidden = !hasPermission(profile, button.dataset.perm) || (button.dataset.role === "teacher" && currentRole !== "teacher");
     });
 
-    // Teachers manage classes; students open their own class.
-    PAGE_TITLES.classes = currentRole === "teacher" ? "Class Management" : "Classes";
-    document.querySelectorAll(".side-nav [data-page=classes] .nav-label").forEach(function (label) {
-        label.textContent = PAGE_TITLES.classes;
-    });
-
     fillUserChip(profile);
-    showPage(PAGE_RENDERERS[page] && canOpenPage(page) ? page : "dashboard");
     startNotifications();
+    showPage(PAGE_RENDERERS[page] && canOpenPage(page) ? page : "dashboard");
 
     if (profile.must_change_password) {
         askNewPassword();

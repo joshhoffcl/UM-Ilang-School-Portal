@@ -31,7 +31,7 @@ function field(id) {
 }
 
 // Status lines that show search results rather than the outcome of an action; they stay under their form.
-const RESULT_STATUS_IDS = ["map-status"];
+const RESULT_STATUS_IDS = ["pass-status", "map-status"];
 
 // Reports the outcome of a form action in the centre-screen notification (toast() in notices.js).
 // Progress text ("Uploading...") and empty text (clearing) stay in the line under the form.

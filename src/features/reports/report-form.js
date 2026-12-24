@@ -55,8 +55,8 @@ function renderReportForm() {
             <section>
                 <h3>Who receives it</h3>
                 <div>
-                    <select id="rp-to" required aria-label="Who receives it" aria-describedby="rp-to-help"><option value="">Loading teachers...</option></select>
-                    <p class="hint" id="rp-to-help">The school's moderators and administrators can read it too, and no one else. If it is about a teacher, choose someone else. "Any school staff" means every teacher who handles reports.</p>
+                    <select id="rp-to" required aria-label="Who receives it" aria-describedby="rp-to-help"><option value="">Loading staff...</option></select>
+                    <p class="hint" id="rp-to-help">One person: only they can read it, not even other administrators. All administrators: every administrator and no one else. Any staff who review reports: the teachers, moderators and administrators who handle reports.</p>
                 </div>
             </section>
             <section>
@@ -80,7 +80,7 @@ function renderReportForm() {
     }
 }
 
-// Fills "Who receives it": the student's class adviser first, then the other teachers, then any school staff.
+// Fills "Who receives it": the student's class adviser first, then administrators and other staff by name, then groups.
 async function fillReportRecipients() {
     const { data, error } = await supabaseClient.rpc("report_recipients");
     const pick = document.getElementById("rp-to");
@@ -94,10 +94,12 @@ async function fillReportRecipients() {
         return list.length ? `<optgroup label="${label}">${list.map(option).join("")}</optgroup>` : "";
     };
     const people = data || [];
-    pick.innerHTML = `<option value="">${error ? "Could not load teachers" : "Choose who receives it"}</option>` +
+    pick.innerHTML = `<option value="">${error ? "Could not load the staff list" : "Choose who receives it"}</option>` +
         group("Your class adviser", people.filter(function (t) { return t.is_adviser; })) +
-        group("Teachers", people.filter(function (t) { return !t.is_adviser; })) +
-        `<option value="any">Any school staff</option>`;
+        group("One administrator", people.filter(function (t) { return !t.is_adviser && t.is_admin; })) +
+        group("One teacher", people.filter(function (t) { return !t.is_adviser && !t.is_admin; })) +
+        `<optgroup label="Everyone who handles reports"><option value="admins">All administrators</option>
+        <option value="any">Any staff who review reports</option></optgroup>`;
 }
 
 // Sends a report, uploading the photo first when there is one, then shows it in My submissions.
@@ -108,7 +110,8 @@ async function sendReport(event) {
     const optional = function (id) { return document.getElementById(id) ? field(id) : ""; };
     const sendTo = field("rp-to");
     const row = {
-        assigned_to: sendTo === "any" ? null : sendTo,
+        assigned_to: sendTo === "any" || sendTo === "admins" ? null : sendTo,
+        to_admins: sendTo === "admins",
         kind: form.elements["rp-kind"].value,
         subject: field("rp-subject"),
         details: field("rp-details"),

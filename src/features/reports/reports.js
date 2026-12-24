@@ -22,12 +22,19 @@ const reportView = { id: null, closed: false, kind: "", q: "" };
 // ======================================================================
 // Tabs and labels
 // ======================================================================
-// Tabs for this account. Teachers read reports only with the review permission; all of them may send one.
+// Staff with an inbox: reviewers, moderators, and anybody a report was sent to by name (they are the only one who can
+// read it). The database decides what each of them gets.
+function reportStaff() {
+    return currentRole === "teacher" &&
+        (hasPermission(currentProfile, "reports.review") || reportModerator() || reportCache.length > 0);
+}
+
+// Tabs for this account. All teachers may send a report.
 function reportTabs() {
     if (currentRole !== "teacher") {
         return [["incidents", "Report"], ["suggestions", "Suggestion"], ["mine", "My submissions"]];
     }
-    return (hasPermission(currentProfile, "reports.review") ? [["incidents", "Incidents"], ["suggestions", "Suggestions"]] : [])
+    return (reportStaff() ? [["incidents", "Incidents"], ["suggestions", "Suggestions"]] : [])
         .concat([["send", "Send a report"], ["mine", "My submissions"]]);
 }
 
@@ -53,7 +60,7 @@ function setReportTab(tab) {
 // Page title and tabs, with the number of new reports (once loaded) after the staff tabs.
 function reportTopHtml() {
     const open = reportTab();
-    const staff = currentRole === "teacher" && hasPermission(currentProfile, "reports.review");
+    const staff = reportStaff();
     return `
         <h2>${staff ? "Report Management" : "Reports and Suggestions"}</h2>
         <div class="tabs" role="group" aria-label="Sections">${reportTabs().map(function (t) {
@@ -95,7 +102,16 @@ function reportFactsHtml(facts) {
     }).join("")}</dl>`;
 }
 
-function renderReports() {
+async function renderReports() {
+    // Without the review permission, a teacher still has an inbox when a report was sent to them by name.
+    if (currentRole === "teacher" && !reportStaff()) {
+        if (await loadReportCache()) {
+            toast("Could not check for reports sent to you. Refresh the page to try again.");
+        }
+        if (currentPage !== "reports") {
+            return;
+        }
+    }
     const tab = reportTab();
     if (tab === "mine") {
         renderMyReports();
@@ -123,6 +139,10 @@ document.addEventListener("click", function (event) {
     }
     setReportTab(button.dataset.reportTab);
     Object.assign(reportView, { id: null, closed: false, kind: "", q: "" });
-    renderReports();
-    document.querySelector(`[data-report-tab="${button.dataset.reportTab}"]`).focus({ preventScroll: true });
+    renderReports().then(function () {
+        const again = document.querySelector(`[data-report-tab="${button.dataset.reportTab}"]`);
+        if (again) {
+            again.focus({ preventScroll: true });
+        }
+    });
 });

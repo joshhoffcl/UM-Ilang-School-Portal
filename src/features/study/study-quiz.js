@@ -3,7 +3,7 @@
 // ======================================================================
 // Quiz
 // ======================================================================
-// Quiz options for a set: number of questions, question type (multiple choice or identification), shuffle, explanations.
+// Quiz options for a set: all questions or a range of them, question type (multiple choice or identification), shuffle, explanations.
 function studyQuizSetup(id) {
     const set = findSet(id);
     if (!set || !set.cards.length) {
@@ -16,14 +16,18 @@ function studyQuizSetup(id) {
 
     studyContent().innerHTML = `
         ${studyHeader("Quiz", "", "open", "Back to set", set.id)}
-        <form id="quiz-setup" class="paper quiz-setup">
+        <form id="quiz-setup" class="paper quiz-setup" novalidate>
             <header class="paper-head"><h3>${safe(set.title)}</h3><p>${plural(total, "card")} to draw from</p></header>
-            <label>Number of questions
-                <select id="quiz-count">
-                    ${[5, 10, 15, 20].filter(function (n) { return n < total; }).map(function (n) { return `<option value="${n}">${n} questions</option>`; }).join("")}
-                    <option value="all" selected>All ${plural(total, "question")}</option>
-                </select>
-            </label>
+            <fieldset class="quiz-range">
+                <legend>Questions</legend>
+                <label class="check"><input type="radio" name="scope" value="all" checked> All Questions (${total})</label>
+                <label class="check"><input type="radio" name="scope" value="range"> Only a range, by their number in the set</label>
+                <div>
+                    <label>From <input type="number" name="from" min="1" max="${total}" step="1" value="1" inputmode="numeric"></label>
+                    <label>To <input type="number" name="to" min="1" max="${total}" step="1" value="${total}" inputmode="numeric"></label>
+                </div>
+                <p class="field-error" id="quiz-range-error" role="alert"></p>
+            </fieldset>
             <label>Question type
                 <select id="quiz-type">
                     <option value="all">Mixed</option>
@@ -37,21 +41,32 @@ function studyQuizSetup(id) {
         </form>
     `;
 
-    document.getElementById("quiz-setup").addEventListener("submit", function (event) {
+    const setup = document.getElementById("quiz-setup");
+    setup.addEventListener("input", function (event) {
+        if (event.target.type === "number") {
+            setup.elements.scope.value = "range";
+        }
+        document.getElementById("quiz-range-error").textContent = "";
+    });
+    setup.addEventListener("submit", function (event) {
         event.preventDefault();
+        const range = setup.elements.scope.value === "all" ? { from: 1, to: total }
+            : questionRange(Number(setup.elements.from.value), Number(setup.elements.to.value), total);
+        if (range.error) {
+            document.getElementById("quiz-range-error").textContent = range.error;
+            setup.elements.from.focus();
+            return;
+        }
+        const cards = set.cards.slice(range.from - 1, range.to);
         const type = document.getElementById("quiz-type").value;
-        const countValue = document.getElementById("quiz-count").value;
-        let pool = type === "multiple" ? set.cards.filter(isMultipleChoice) : set.cards.slice();
+        let pool = type === "multiple" ? cards.filter(isMultipleChoice) : cards;
 
         if (pool.length === 0) {
-            toast("No cards have valid multiple-choice options. Add options that include the correct answer first.", "warning");
+            toast("None of these cards have multiple-choice options that include the answer.", "warning");
             return;
         }
         if (document.getElementById("quiz-shuffle").checked) {
             pool = shuffled(pool);
-        }
-        if (countValue !== "all") {
-            pool = pool.slice(0, Number(countValue));
         }
 
         studyQuiz = {

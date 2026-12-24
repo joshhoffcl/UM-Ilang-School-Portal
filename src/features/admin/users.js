@@ -141,8 +141,9 @@ function closeUserMenus(except) {
 
 // ------------------------------------------------------------------ Edit dialog
 
-function openUserEditor(u) {
+async function openUserEditor(u) {
     const teacher = u.role === "teacher";
+    const sections = teacher ? [] : (await supabaseClient.rpc("section_options")).data || [];
     const own = u.id === currentUserId;
     const perms = u.permissions || {};
     const modules = [];
@@ -168,7 +169,7 @@ function openUserEditor(u) {
                         <input type="text" name="title" maxlength="80" value="${safeAttr(u.title || "")}" placeholder="${teacher ? "For example: Principal, Class Adviser" : "For example: Class President"}" aria-describedby="um-title-help">
                     </label>
                     ${teacher ? "" : `
-                    <label>Section <input type="text" name="section" maxlength="60" value="${safeAttr(u.section || "")}"></label>
+                    <label>Section <select name="section">${sectionChoices(sections, u.section)}</select></label>
                     <label>Student ID <input type="text" name="student_id" maxlength="40" value="${safeAttr(u.student_id || "")}"></label>`}
                 </div>
                 <p class="hint" id="um-title-help">Shown next to their name, for example on announcements and events. A title does not give any permission.</p>
@@ -206,7 +207,7 @@ function openUserEditor(u) {
             <fieldset>
                 <legend>Special access</legend>
                 <label class="um-perm"><input type="checkbox" name="can_moderate" ${u.can_moderate ? "checked" : ""}>
-                    <span>Moderator<small class="hint">Handles escalated reports, and can read every report.</small></span></label>
+                    <span>Moderator<small class="hint">Handles escalated reports. Cannot read reports sent to one person or to the administrators only.</small></span></label>
                 <label class="um-perm"><input type="checkbox" name="is_admin" ${u.is_admin ? "checked" : ""} ${own ? "disabled" : ""}>
                     <span>Administrator<small class="hint">${own ? "You cannot remove your own administrator access. Another administrator can." : "Full access, including this page."}</small></span></label>
             </fieldset>` : ""}
@@ -266,13 +267,21 @@ function openUserEditor(u) {
             p_id: u.id,
             p_full_name: name,
             p_title: form.title.value.trim(),
-            p_section: form.section ? form.section.value.trim() : null,
+            p_section: teacher ? null : u.section || "",
             p_student_id: form.student_id ? form.student_id.value.trim() : null,
             p_permissions: permissions,
             p_is_admin: makeAdmin,
             p_can_moderate: form.can_moderate ? form.can_moderate.checked : false
         });
+        // A new section also moves the class membership, so it has its own database function.
+        const target = sections.find(function (s) { return s.class_id === form.section.value && s.name !== u.section; });
+        const moved = !saveError && target
+            ? await supabaseClient.rpc("move_student", { p_user: u.id, p_class: target.class_id }) : { error: null };
         submit.disabled = false;
+        if (moved.error) {
+            error.textContent = "The other changes were saved, but the section could not be changed. Please try again.";
+            return;
+        }
         if (saveError) {
             // The database's own wording for rule failures (last administrator, own access, lengths).
             error.textContent = saveError.code === "23505" ? "That student ID is already used by another account."
@@ -302,7 +311,7 @@ function showCredentials(title, rows) {
         <div class="table-wrap"><table>
             <thead><tr><th scope="col">Name</th><th scope="col">Sign in with</th><th scope="col">Temporary password</th></tr></thead>
             <tbody>${ok.map(function (r) {
-                return labelCells(["Name", "Sign in with", "Password"], `<tr><td>${safe(r.full_name)}</td><td><code>${safe(r.login)}</code></td><td><code>${safe(r.password)}</code></td></tr>`);
+                return labelCells(["Name", "Sign in with", "Password"], `<tr><td>${safe(r.full_name)}</td><td><code>${safe(r.login)}</code></td><td>${secretHtml(r.password)}</td></tr>`);
             }).join("")}</tbody>
         </table></div>` : ""}
         ${failed.length ? `

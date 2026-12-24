@@ -1,6 +1,8 @@
 // notifications.js: the persistent in-app notifications (bell in the top bar and its panel).
-// Rows in public.notifications are written only by database triggers (announcements, assignments, Lost and Found,
-// reports, schedule changes, system notices); a user can read their own rows and mark them read.
+// Rows in public.notifications are written only by the database (announcements, assignments, events, Lost and Found,
+// reports, schedules, tutoring, shared study sets, system notices); a user can read their own rows and mark them read.
+// Badges anywhere in the portal come from the same unread rows: noticeBadge(keys) draws one, and ackNotices(key)
+// clears it when that content is opened. noticeKeys (logic.js) says which badges a row counts toward.
 // The unread count stays in step through Supabase Realtime, with a poll every minute as a fallback.
 // Short-lived feedback ("Saved", "That didn't work") is the separate centred popup, toast() in notices.js.
 
@@ -10,13 +12,23 @@ const NOTIF_TYPES = {
     lost_found: { label: "Lost and Found", icon: "i-search" },
     report: { label: "Report", icon: "i-flag" },
     schedule: { label: "Schedule", icon: "i-cal-clock" },
+    event: { label: "Event", icon: "i-calendar" },
+    submission: { label: "Submission", icon: "i-check" },
+    score: { label: "Score", icon: "i-check" },
+    officer: { label: "Class officer", icon: "i-users" },
+    "co-teacher": { label: "Class", icon: "i-users" },
+    tutoring: { label: "Tutoring", icon: "i-cap" },
+    study: { label: "Flashcards & Quiz", icon: "i-cards" },
     system: { label: "System update", icon: "i-info" },
     general: { label: "Update", icon: "i-bell" }
 };
 const NOTIF_PAGE_SIZE = 30;
 const NOTIF_POLL_MS = 60000;
+// Opening one of these pages shows everything its notices are about. Elsewhere each section or item clears its own.
+const PAGES_READ_WHOLE = ["announcements", "reports", "my-schedule"];
 
-const notifState = { userId: "", unread: 0, items: null, error: false, filter: "all", channel: null, timer: 0, request: 0 };
+// rows: the unread ones (null until first loaded). seen: keys opened before then, cleared as soon as they load.
+const notifState = { userId: "", unread: 0, rows: null, seen: [], items: null, error: false, filter: "all", channel: null, timer: 0, request: 0, refresh: 0 };
 
 // Called by enterPortal (session.js) once the user is known.
 function startNotifications() {
@@ -38,9 +50,10 @@ function stopNotifications() {
         supabaseClient.removeChannel(notifState.channel);
     }
     clearInterval(notifState.timer);
-    Object.assign(notifState, { userId: "", unread: 0, items: null, error: false, channel: null, timer: 0 });
+    Object.assign(notifState, { userId: "", unread: 0, rows: null, seen: [], items: null, error: false, channel: null, timer: 0 });
     closeNotifPanel(false);
     paintNotifBadge();
+    paintBadges();
 }
 
 // Coming back to the tab catches up at once instead of waiting for the next poll.
@@ -50,66 +63,81 @@ document.addEventListener("visibilitychange", function () {
     }
 });
 
-// Reloads the unread count, and the list too when it has been opened before.
+// Reloads the unread rows and their count, and the list too when it has been opened before.
+// shortcut: badges count the newest 1000 unread rows, count them in the database if anyone ever has more.
 async function refreshNotifications() {
     const userId = notifState.userId;
     if (!userId) {
         return;
     }
-    const { count, error } = await supabaseClient
+    const refresh = ++notifState.refresh;
+    const { data, count, error } = await supabaseClient
         .from("notifications")
-        .select("id", { count: "exact", head: true })
+        .select("id, type, class_id, link_page, ref_id, dedupe_key", { count: "exact" })
         .eq("user_id", userId)
-        .eq("is_read", false);
-    if (userId !== notifState.userId) {
+        .eq("is_read", false)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+    // A slow older answer must not bring back a badge that was just cleared.
+    if (refresh !== notifState.refresh || userId !== notifState.userId) {
         return;
     }
     if (!error) {
         const grew = (count || 0) > notifState.unread;
         notifState.unread = count || 0;
+        notifState.rows = data;
         paintNotifBadge(grew);
+        paintBadges();
+        notifState.seen.splice(0).forEach(ackNotices);
     }
-    paintNavBadges();
     if (notifState.items !== null || isNotifPanelOpen()) {
         loadNotifList();
     }
 }
 
-// Menu badges: unread notifications counted by the page they open (Announcements, Classes, Reports...).
-// Opening a page acknowledges them (ackPageNotifications), so the count only shows what is new.
-async function paintNavBadges() {
-    const userId = notifState.userId;
-    const counts = {};
-    if (userId) {
-        const { data, error } = await supabaseClient.from("notifications").select("link_page")
-            .eq("user_id", userId).eq("is_read", false).not("link_page", "is", null).limit(500);
-        if (error || userId !== notifState.userId) {
-            return;
-        }
-        data.forEach(function (row) { counts[row.link_page] = (counts[row.link_page] || 0) + 1; });
-    }
-    document.querySelectorAll(".side-nav [data-page], .tabbar [data-page]").forEach(function (button) {
-        let badge = button.querySelector(".nav-badge");
-        const n = button.dataset.page === currentPage ? 0 : counts[button.dataset.page] || 0;
-        if (!badge) {
-            if (!n) return;
-            badge = document.createElement("span");
-            badge.className = "nav-badge";
-            button.appendChild(badge);
-        }
-        badge.hidden = !n;
-        badge.innerHTML = (n > 99 ? "99+" : String(n)) + '<span class="sr-only"> new</span>';
-        button.classList.toggle("has-new", Boolean(n));
+// Unread notices for a badge. keys: one key, or several separated by spaces (a calendar day with two events).
+function unreadNotices(keys) {
+    const wanted = keys.split(" ");
+    return (notifState.rows || []).filter(function (row) {
+        return noticeKeys(row).some(function (key) { return wanted.includes(key); });
     });
 }
 
-// Called by showPage: the page's unread notifications count as seen once it is open.
-async function ackPageNotifications(page) {
-    if (!notifState.userId) {
+// A red count for those keys, hidden at 0. It keeps itself up to date for as long as it is on the page.
+function noticeBadge(keys) {
+    const n = unreadNotices(keys).length;
+    return `<span class="nav-badge" data-badge="${safeAttr(keys)}"${n ? "" : " hidden"}>${badgeText(n)}</span>`;
+}
+
+function badgeText(n) {
+    return (n > 99 ? "99+" : String(n)) + '<span class="sr-only"> new</span>';
+}
+
+function paintBadges() {
+    document.querySelectorAll(".side-nav [data-page], .tabbar [data-page]").forEach(function (button) {
+        if (!button.querySelector("[data-badge]")) {
+            button.insertAdjacentHTML("beforeend", noticeBadge("page:" + button.dataset.page));
+        }
+    });
+    document.querySelectorAll("[data-badge]").forEach(function (badge) {
+        const n = unreadNotices(badge.dataset.badge).length;
+        badge.hidden = !n;
+        badge.innerHTML = badgeText(n);
+    });
+}
+
+// The content behind a key is open: its unread notices are read now, and only those.
+async function ackNotices(key) {
+    if (!notifState.rows) {
+        notifState.seen.push(key);
+        return;
+    }
+    const rows = unreadNotices(key);
+    if (!rows.length) {
         return;
     }
     const { error } = await supabaseClient.from("notifications").update({ is_read: true })
-        .eq("user_id", notifState.userId).eq("is_read", false).eq("link_page", page);
+        .eq("user_id", notifState.userId).in("id", rows.map(function (row) { return row.id; }));
     if (!error) {
         refreshNotifications();
     }
@@ -143,8 +171,9 @@ async function loadNotifList() {
     const request = ++notifState.request;
     let query = supabaseClient
         .from("notifications")
-        .select("id, title, message, type, class_id, link_page, ref_id, is_read, created_at")
+        .select("id, title, message, type, class_id, link_page, ref_id, dedupe_key, is_read, created_at")
         .eq("user_id", userId)
+        .order("is_read")
         .order("created_at", { ascending: false })
         .limit(NOTIF_PAGE_SIZE);
     if (notifState.filter === "unread") {
@@ -266,12 +295,24 @@ async function markNotifsRead(ids) {
     return true;
 }
 
-// Goes to what a notification is about.
+// Goes to what a notification is about: the class section, event, tab or study set, not just its page.
 function openNotifTarget(n) {
+    const tab = noticeKeys(n).find(function (key) { return /^(lf|tutor):/.test(key); });
     if (n.link_page === "classes" && n.class_id) {
-        pendingClassOpen = { id: n.class_id, section: n.type === "assignment" ? "assignments" : "overview", task: n.type === "assignment" ? n.ref_id : "" };
-        showPage("classes");
-    } else if (n.link_page && PAGE_RENDERERS[n.link_page]) {
+        const section = NOTICE_CLASS_SECTIONS[n.type] || "overview";
+        pendingClassOpen = { id: n.class_id, section: section, task: section === "assignments" ? n.ref_id : "" };
+    } else if (n.type === "event") {
+        pendingEventOpen = n.ref_id;
+    } else if (n.type === "study") {
+        pendingStudyOpen = n.ref_id;
+    } else if (n.type === "announcement") {
+        pendingFeedOpen = n.ref_id;
+    } else if (tab && n.type === "lost_found") {
+        pendingLfTab = tab.slice(3);
+    } else if (tab) {
+        pendingTutorTab = tab.slice(6);
+    }
+    if (n.link_page && PAGE_RENDERERS[n.link_page]) {
         showPage(n.link_page);
     }
 }

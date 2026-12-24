@@ -1,12 +1,12 @@
-// announcements.js: the Announcements page: one feed (announcements, schedule changes and assignments) beside the
-// posting options this user has.
+// announcements.js: the Announcements page: the school banner, then one feed (announcements, schedule changes and
+// assignments) beside the posting options. Accounts that cannot post get the announcement feed there instead.
 
 // What can be posted, and what the feed can be filtered by.
 const POST_TYPES = [
     { key: "school", label: "School announcement", note: "Everyone in the school sees it.", icon: "news" },
     { key: "class", label: "Class announcement", note: "Only the sections you choose see it.", icon: "users" },
-    { key: "assignment", label: "Assignment", note: "Posted to Classes with a due date.", icon: "check" },
-    { key: "change", label: "Schedule change", note: "Suspend, move or re-time a class.", icon: "swap" }
+    { key: "assignment", label: "Assignment", note: "Posted to Class Management with a due date.", icon: "check" },
+    { key: "change", label: "Schedule change", note: "Suspend classes or announce new times.", icon: "swap" }
 ];
 const FEED_FILTERS = [["all", "All"], ["announcement", "Announcements"], ["assignment", "Assignments"], ["change", "Schedule changes"]];
 const FEED_BADGES = { announcement: "Announcement", assignment: "Assignment", change: "Schedule change" };
@@ -14,6 +14,7 @@ const FEED_BADGES = { announcement: "Announcement", assignment: "Assignment", ch
 let feedItems = [];
 let feedClassIds = [];
 let feedFilter = "all";
+let pendingFeedOpen = "";  // the announcement a notification wants opened, by id
 
 // The post types this account may use. The database enforces the same rules.
 function allowedPostTypes() {
@@ -76,10 +77,11 @@ function renderAnnouncements() {
     feedFilter = "all";
 
     content.innerHTML = `
+        ${bannerHtml()}
         <h2>Announcements</h2>
         <p>School and class updates, schedule changes and new assignments in one place.</p>
         <div class="split split-60">
-            <section class="panel split-pane" aria-label="Posts">
+            <section class="panel split-pane${types.length ? "" : " feed-brief"}" aria-label="Posts">
                 <div class="chip-filters" role="group" aria-label="Filter posts">
                     ${FEED_FILTERS.map(function (f) {
                         const on = f[0] === feedFilter;
@@ -88,20 +90,25 @@ function renderAnnouncements() {
                 </div>
                 <div id="ann-list" class="feed split-scroll" tabindex="0" role="region" aria-label="Announcement feed" aria-busy="true">${classSkeleton("rows", 5)}</div>
             </section>
+            ${types.length ? `
             <section class="panel split-pane" aria-labelledby="post-heading">
                 <h3 id="post-heading">Make a post</h3>
-                ${types.length ? `
                 <p class="hint">Choose what to post. You see only what your account is allowed to post.</p>
                 <button type="button" class="post-main" data-post-new="">${classIcon("plus")}Make a Post / Announcement</button>
                 <ul class="post-options">
                     ${types.map(function (t) {
                         return `<li><button type="button" class="ghost post-option" data-post-new="${t.key}">${classIcon(t.icon)}<span><strong>${t.label}</strong><small>${t.note}</small></span></button></li>`;
                     }).join("")}
-                </ul>` : `<p class="empty">Your account can read posts but not create them. The administrator can allow posting.</p>`}
-            </section>
+                </ul>
+            </section>` : `
+            <section class="panel split-pane feed-wall" aria-labelledby="wall-heading">
+                <h3 id="wall-heading">Announcement feed</h3>
+                <div id="ann-wall" class="feed split-scroll" tabindex="0" role="region" aria-labelledby="wall-heading">${classSkeleton("rows", 5)}</div>
+            </section>`}
         </div>
     `;
-    loadFeed("ann-list", 0, true);
+    startBanner();
+    loadFeed();
 }
 
 // Everything this user may see, newest first with pinned posts on top. Throws when announcements cannot be read.
@@ -128,11 +135,12 @@ async function fetchFeed() {
         const groups = {};
         rows.forEach(function (row) {
             const item = groups[row.post_group] = groups[row.post_group] || {
-                kind: kind, key: kind + ":" + row.post_group, row: row, title: row.title, sections: [],
+                kind: kind, key: kind + ":" + row.post_group, row: row, title: row.title, sections: [], ids: [],
                 body: kind === "assignment"
                     ? (row.due_date ? "Due " + classNiceDate(row.due_date) + (row.due_time ? " at " + time12(row.due_time) : "") + ". " : "No due date. ") + (row.details || row.instructions || "")
                     : row.body
             };
+            item.ids.push(row.id);
             if (row.class_id) {
                 item.sections.push(row.classes ? row.classes.name : "Class");
             }
@@ -141,9 +149,9 @@ async function fetchFeed() {
     };
     const changes = results[2].data.map(function (row) {
         return {
-            kind: "change", key: "change:" + row.id, row: row, sections: [],
-            title: row.kind + ": " + changeTarget(row),
-            body: changeWhen(row) + ". " + changeDetail(row) + "." + (row.reason ? " Reason: " + row.reason : "")
+            kind: "change", key: "change:" + row.id, row: row, sections: [], ids: [row.id],
+            title: row.title || row.kind + ": " + changeTarget(row),
+            body: changeWhen(row) + ". " + (row.title ? changeTarget(row) : changeDetail(row)) + "." + (row.reason ? " Reason: " + row.reason : "")
         };
     });
 
@@ -170,67 +178,92 @@ async function loadFeedItems() {
     }
 }
 
-// Draws the feed into an element. limit caps how many; withActions adds edit, pin and remove.
-async function loadFeed(targetId, limit, withActions) {
+// Loads and draws the feed, and opens the announcement a notification pointed at.
+async function loadFeed() {
     const items = await loadFeedItems();
-    const box = document.getElementById(targetId);
+    const box = document.getElementById("ann-list");
     if (!box) {
         return;
     }
+    const wall = document.getElementById("ann-wall");
     box.setAttribute("aria-busy", "false");
     if (!items) {
-        box.innerHTML = withActions
-            ? classState("error", "news", "Could not load announcements", "Check your connection and try again.",
-                `<button type="button" class="ghost" data-feed-retry>Try again</button>`)
-            : `<p class="empty">Could not load announcements. <button type="button" class="ghost" data-feed-retry>Try again</button></p>`;
+        box.innerHTML = classState("error", "news", "Could not load announcements", "Check your connection and try again.",
+            `<button type="button" class="ghost" data-feed-retry>Try again</button>`);
+        if (wall) {
+            wall.innerHTML = `<p class="empty">Could not load announcements.</p>`;
+        }
         return;
     }
-    drawFeed(box, limit, withActions);
+    drawFeed();
+    if (wall) {
+        const posts = items.filter(function (i) { return i.kind === "announcement"; });
+        wall.innerHTML = posts.map(function (i) { return feedCard(i, false); }).join("") || `<p class="empty">No announcements yet.</p>`;
+        loadPostFiles(wall);
+    }
+    const target = pendingFeedOpen && items.find(function (i) { return i.ids.includes(pendingFeedOpen); });
+    pendingFeedOpen = "";
+    if (target) {
+        openFeedItem(target.key);
+    }
 }
 
-function drawFeed(box, limit, withActions) {
-    const shown = feedItems.filter(function (i) { return !withActions || feedFilter === "all" || i.kind === feedFilter; }).slice(0, limit || undefined);
+function drawFeed() {
+    const box = document.getElementById("ann-list");
+    const shown = feedItems.filter(function (i) { return feedFilter === "all" || i.kind === feedFilter; });
     if (!shown.length) {
-        box.innerHTML = withActions && feedFilter === "all"
+        box.innerHTML = feedFilter === "all"
             ? classState("empty", "news", "No announcements yet", "School and class posts will appear here.",
                 allowedPostTypes().length ? `<button type="button" class="ghost" data-post-new="">Make a post</button>` : "")
-            : `<p class="empty">${withActions ? "Nothing of this kind yet." : "No announcements yet."}</p>`;
+            : `<p class="empty">Nothing of this kind yet.</p>`;
         return;
     }
-    const teacher = currentRole === "teacher";
-    box.innerHTML = shown.map(function (item) {
-        const row = item.row;
-        const mine = row.created_by === currentUserId;
-        const key = row.class_id ? "class" : "school";
-        const isPost = item.kind === "announcement";
-        const manages = teacher && (!row.class_id || feedClassIds.indexOf(row.class_id) !== -1);
-        const canEdit = withActions && isPost && (mine || manages) && canPost(key);
-        const isChange = item.kind === "change";
-        const canRemove = withActions && (isChange ? (mine || teacher) && canPost("change") : mine || manages);
-        return `
-            <article class="feed-item" data-kind="${item.kind}">
-                <div class="feed-top">
-                    ${isNewPost(row.created_at) ? `<span class="badge-new">New</span>` : ""}
-                    <span class="badge feed-kind">${FEED_BADGES[item.kind]}</span>
-                    ${row.pinned ? `<span class="badge">Pinned</span>` : ""}
-                    ${isPost && !row.class_id ? `<span class="badge">${row.audience && row.audience !== "all" ? safe(audienceLabel(row.audience)) : "School-wide"}</span>` : ""}
-                    ${item.sections.map(function (name) { return `<span class="badge">${safe(name)}</span>`; }).join("")}
-                    ${row.subjects ? `<span class="badge">${safe(row.subjects.name)}</span>` : ""}
-                </div>
-                <h4><button type="button" class="feed-open" data-feed-open="${safeAttr(item.key)}">${safe(item.title)}</button></h4>
-                <p class="feed-meta"><time datetime="${safeAttr(row.created_at)}">${postedAt(row.created_at)}</time>${item.by ? " · " + safe(item.by) : ""}</p>
-                <p class="feed-preview">${safe(item.body)}</p>
-                ${canEdit || canRemove ? `
-                <div class="feed-actions">
-                    ${canEdit ? `<button type="button" class="ghost" data-ann-edit="${safeAttr(item.key)}">Edit</button>` : ""}
-                    ${canEdit && teacher ? `<button type="button" class="ghost" data-ann-pin="${safeAttr(row.post_group)}" data-pinned="${row.pinned}">${row.pinned ? "Unpin" : "Pin"}</button>` : ""}
-                    ${canRemove ? `<button type="button" class="danger" ${isChange ? `data-chg-del="${safeAttr(row.id)}"` : `data-ann-del="${safeAttr(row.post_group)}"`}>${item.kind === "assignment" ? "Delete" : "Remove"}</button>` : ""}
-                </div>` : ""}
-            </article>`;
-    }).join("");
+    box.innerHTML = shown.map(function (i) { return feedCard(i, true); }).join("");
+    loadPostFiles(box);
 }
 
-// Opens an item: assignments go to their class, anything else shows its full text.
+// The marks shared by every list of posts.
+function pinTag(row) {
+    return row.pinned ? `<span class="feed-pin">${classIcon("pin")}Pinned</span>` : "";
+}
+function newTag(row) {
+    return isNewPost(row.created_at) ? `<span class="badge-new">New</span>` : "";
+}
+
+// One post: its marks, title, date and poster, caption, then images and files. withActions adds edit, pin and remove.
+function feedCard(item, withActions) {
+    const row = item.row;
+    const teacher = currentRole === "teacher";
+    const mine = row.created_by === currentUserId;
+    const isPost = item.kind === "announcement";
+    const isChange = item.kind === "change";
+    const manages = teacher && (!row.class_id || feedClassIds.indexOf(row.class_id) !== -1);
+    const canEdit = withActions && isPost && (mine || manages) && canPost(row.class_id ? "class" : "school");
+    const canRemove = withActions && (isChange ? (mine || teacher) && canPost("change") : mine || manages);
+    return `
+        <article class="feed-item${row.pinned ? " is-pinned" : ""}" data-kind="${item.kind}">
+            <div class="feed-top">
+                ${pinTag(row)}
+                ${newTag(row)}
+                <span class="badge feed-kind">${FEED_BADGES[item.kind]}</span>
+                ${isPost && !row.class_id ? `<span class="badge">${row.audience && row.audience !== "all" ? safe(audienceLabel(row.audience)) : "School-wide"}</span>` : ""}
+                ${item.sections.map(function (name) { return `<span class="badge">${safe(name)}</span>`; }).join("")}
+                ${row.subjects ? `<span class="badge">${safe(row.subjects.name)}</span>` : ""}
+            </div>
+            <h4><button type="button" class="feed-open" data-feed-open="${safeAttr(item.key)}">${safe(item.title)}</button></h4>
+            <p class="feed-meta"><time datetime="${safeAttr(row.created_at)}">${postedAt(row.created_at)}</time>${item.by ? " · " + safe(item.by) : ""}</p>
+            ${captionHtml(item.body)}
+            ${postFilesHtml(row.attachments)}
+            ${canEdit || canRemove ? `
+            <div class="feed-actions">
+                ${canEdit ? `<button type="button" class="ghost" data-ann-edit="${safeAttr(item.key)}">Edit</button>` : ""}
+                ${canEdit && teacher ? `<button type="button" class="ghost" data-ann-pin="${safeAttr(row.post_group)}" data-pinned="${row.pinned}">${classIcon("pin")}${row.pinned ? "Unpin" : "Pin"}</button>` : ""}
+                ${canRemove ? `<button type="button" class="danger" ${isChange ? `data-chg-del="${safeAttr(row.id)}"` : `data-ann-del="${safeAttr(row.post_group)}"`}>${item.kind === "assignment" ? "Delete" : "Remove"}</button>` : ""}
+            </div>` : ""}
+        </article>`;
+}
+
+// Opens an item: assignments go to their class, anything else shows its full text and files.
 function openFeedItem(key) {
     const item = feedItems.find(function (i) { return i.key === key; });
     if (!item) {
@@ -241,10 +274,12 @@ function openFeedItem(key) {
         showPage("classes");
         return;
     }
-    openAppDialog(item.title, `
+    const dialog = openAppDialog(item.title, `
         <p class="feed-meta">${postedAt(item.row.created_at)}${item.by ? " · " + safe(item.by) : ""}${item.sections.length ? " · " + safe(item.sections.join(", ")) : item.kind === "announcement" ? " · " + safe(audienceLabel(item.row.audience)) : ""}</p>
         <p class="feed-full">${safe(item.body)}</p>
-        ${item.row.events ? `<p class="hint">Linked event: ${safe(item.row.events.title)}</p>` : ""}`);
+        ${postFilesHtml(item.row.attachments)}
+        ${item.row.events ? `<p class="hint">Linked event: ${safe(item.row.events.title)}</p>` : ""}`, "lg");
+    loadPostFiles(dialog);
 }
 
 // ======================================================================
@@ -261,8 +296,6 @@ document.addEventListener("click", async function (event) {
     if (currentPage !== "announcements") {
         return;
     }
-    const reload = function () { loadFeed("ann-list", 0, true); };
-
     const add = target.closest("[data-post-new]");
     if (add) {
         openPostDialog({ type: add.dataset.postNew });
@@ -276,14 +309,13 @@ document.addEventListener("click", async function (event) {
             chip.classList.toggle("active", chip === filter);
             chip.setAttribute("aria-pressed", String(chip === filter));
         });
-        const list = document.getElementById("ann-list");
-        list.scrollTop = 0;
-        drawFeed(list, 0, true);
+        document.getElementById("ann-list").scrollTop = 0;
+        drawFeed();
         return;
     }
 
     if (target.closest("[data-feed-retry]")) {
-        reload();
+        loadFeed();
         return;
     }
 
@@ -307,7 +339,7 @@ document.addEventListener("click", async function (event) {
             toast("Could not update the announcement. Please try again.");
             return;
         }
-        reload();
+        loadFeed();
         return;
     }
 
@@ -325,13 +357,13 @@ document.addEventListener("click", async function (event) {
             toast("Could not remove it. You can only remove posts you are allowed to manage.");
             return;
         }
-        reload();
+        loadFeed();
         return;
     }
 
     const change = target.closest("[data-chg-del]");
     if (change) {
-        if (!await askConfirm("Remove this change? The class goes back to its normal schedule.")) {
+        if (!await askConfirm("Remove this change? Classes go back to their normal schedule.")) {
             return;
         }
         const { data, error } = await supabaseClient.from("schedule_changes").delete().eq("id", change.dataset.chgDel).select("id");
@@ -339,6 +371,6 @@ document.addEventListener("click", async function (event) {
             toast("Could not remove the change. Please try again.");
             return;
         }
-        reload();
+        loadFeed();
     }
 });

@@ -1,5 +1,9 @@
-// tutoring.js: Tutoring Services. Students offer to tutor (shown after a teacher approves) and find tutors;
-// teachers post sessions, approve or reject offers, and remove listings.
+// tutoring.js: Tutoring Services. Students and teachers offer to tutor and find tutors. Only accounts with the
+// tutoring.review permission approve or reject offers; everyone else's offers wait for them.
+
+function tutorReviewer() {
+    return currentRole === "teacher" && hasPermission(currentProfile, "tutoring.review");
+}
 
 // Subjects offered in the form and the filter.
 const TUTOR_SUBJECTS = ["Mathematics", "Science", "English", "Filipino", "Araling Panlipunan", "TLE", "MAPEH", "ICT", "Other"];
@@ -10,30 +14,34 @@ let tutorFilter = "";
 let tutorSearch = "";
 let tutorTutorType = "";
 let tutorTab = "available";
+let pendingTutorTab = "";  // the tab a notification wants opened
+let tutorNew = new Set();  // offers that were new to this user when their tab was opened
 
-// 60/40: listings on the left (Available tutoring, My offers and, for teachers, offers to approve), with filters
+// 60/40: listings on the left (Available Tutoring, My Offers and, for reviewers, offers to approve), with filters
 // that work in place; the offer or session form on the right. Each side scrolls on its own on wide screens.
 async function renderTutoring() {
     const content = document.getElementById("main-content");
-    const teacher = currentRole === "teacher";
+    const reviewer = tutorReviewer();
     const canOffer = hasPermission(currentProfile, "tutoring.post");
     tutorFilter = "";
     tutorSearch = "";
     tutorTutorType = "";
-    tutorTab = "available";
-    const tabs = [["available", "Available tutoring"], ["mine", "My offers"]].concat(teacher ? [["pending", "Pending approval"]] : []);
+    tutorNew = new Set();
+    const tabs = [["available", "Available Tutoring"], ["mine", "My Offers"]].concat(reviewer ? [["pending", "Pending Approval"]] : []);
+    tutorTab = tabs.some(function (t) { return t[0] === pendingTutorTab; }) ? pendingTutorTab : "available";
+    pendingTutorTab = "";
 
     content.innerHTML = `
         <h2>Tutoring Services</h2>
-        <p>${teacher
-            ? "Review tutoring offers from students, post sessions, and remove listings that are no longer available."
-            : "Find a classmate or teacher who can help you study, or offer to tutor a subject you are good at. Student offers appear after a teacher approves them."}</p>
+        <p>${reviewer
+            ? "Approve or reject tutoring offers, post sessions, and remove listings that are no longer available."
+            : "Find a classmate or teacher who can help you study, or offer to tutor a subject you are good at. Offers appear after approved staff review them."}</p>
 
         <div class="split split-60">
             <section class="panel split-pane" aria-label="Tutoring listings">
                 <div class="tabs tutor-tabs" role="group" aria-label="Show">
                     ${tabs.map(function (t) {
-                        return `<button type="button" class="tab${t[0] === tutorTab ? " active" : ""}" data-tutor-tab="${t[0]}" aria-pressed="${t[0] === tutorTab}">${t[1]}<span class="tab-count" id="tutor-n-${t[0]}"></span></button>`;
+                        return `<button type="button" class="tab${t[0] === tutorTab ? " active" : ""}" data-tutor-tab="${t[0]}" aria-pressed="${t[0] === tutorTab}">${t[1]}<span class="tab-count" id="tutor-n-${t[0]}"></span>${noticeBadge("tutor:" + t[0])}</button>`;
                     }).join("")}
                 </div>
                 <div class="tutor-filters">
@@ -56,7 +64,7 @@ async function renderTutoring() {
 
             <section class="panel split-pane" aria-labelledby="tutor-form-h">
                 <div class="split-scroll">
-                <h3 id="tutor-form-h">${teacher ? "Post a tutoring session" : "Offer to tutor"}</h3>
+                <h3 id="tutor-form-h">${reviewer ? "Post a tutoring session" : "Offer to tutor"}</h3>
                 ${canOffer ? `
                 <form id="tutor-form" class="grid-form tutor-form">
                     <label>Subject <select id="tu-subject">${TUTOR_SUBJECTS.map(function (s) { return `<option>${s}</option>`; }).join("")}</select></label>
@@ -65,7 +73,7 @@ async function renderTutoring() {
                     <label>Where <input type="text" id="tu-where" placeholder="e.g. Library" maxlength="80"></label>
                     <label>Slots <input type="number" id="tu-slots" min="1" max="50"></label>
                     <label>Details <textarea id="tu-details" rows="4" maxlength="1000" placeholder="Describe how you can help. Do not include phone numbers or home addresses."></textarea></label>
-                    <button type="submit">${teacher ? "Post session" : "Submit for approval"}</button>
+                    <button type="submit">${reviewer ? "Post session" : "Submit for approval"}</button>
                 </form>
                 <p id="tutor-status" class="status"></p>` : `<p class="empty">Your account cannot post tutoring offers. Ask the administrator.</p>`}
                 </div>
@@ -92,11 +100,11 @@ async function renderTutoring() {
     loadTutoring();
 }
 
-// Sends a tutoring offer (students) or posts a session (teachers).
+// Sends a tutoring offer for approval, or posts it at once for someone who may approve offers.
 async function submitTutoring(event) {
     event.preventDefault();
 
-    const teacher = currentRole === "teacher";
+    const reviewer = tutorReviewer();
     const slots = field("tu-slots");
 
     const { error } = await supabaseClient.from("tutoring_listings").insert({
@@ -106,7 +114,7 @@ async function submitTutoring(event) {
         location: field("tu-where"),
         slots: slots ? Number(slots) : null,
         details: field("tu-details"),
-        status: teacher ? "approved" : "pending",
+        status: reviewer ? "approved" : "pending",
         tutor_id: currentUserId,
         tutor_name: currentProfile.full_name,
         tutor_role: currentRole
@@ -120,7 +128,7 @@ async function submitTutoring(event) {
     document.getElementById("tutor-form").reset();
     showStatus(
         "tutor-status",
-        teacher ? "Session posted." : "Submitted. A teacher will review your offer before it appears.",
+        reviewer ? "Session posted." : "Submitted. Approved staff will review your offer before it appears.",
         false
     );
     document.querySelector('[data-tutor-tab="mine"]').click();
@@ -164,6 +172,7 @@ function tutorCard(row, actions) {
                 ${row.tutor_role === "teacher" ? `<span class="badge approved">Teacher</span>` : `<span class="badge">Student tutor</span>`}
                 ${row.is_full ? `<span class="badge rejected">Full</span>` : ""}
                 ${row.status !== "approved" ? `<span class="badge ${row.status}">${row.status}</span>` : ""}
+                ${tutorNew.has(row.id) ? `<span class="badge-new">New</span>` : ""}
             </div>
             <h4>${safe(row.topic)}</h4>
             ${row.details ? `<p>${safe(row.details)}</p>` : ""}
@@ -177,6 +186,7 @@ function tutorCard(row, actions) {
 // Draws the open tab (Available, My offers or Pending approval) with the filters applied, and each tab's count.
 function drawTutoring() {
     const teacher = currentRole === "teacher";
+    const reviewer = tutorReviewer();
     const list = document.getElementById("tutor-list");
 
     if (!list) {
@@ -192,7 +202,7 @@ function drawTutoring() {
     const groups = {
         available: tutorCache.filter(function (row) { return row.status === "approved"; }),
         mine: tutorCache.filter(function (row) { return row.tutor_id === currentUserId; }),
-        pending: teacher ? tutorCache.filter(function (row) { return row.status === "pending"; }) : []
+        pending: reviewer ? tutorCache.filter(function (row) { return row.status === "pending"; }) : []
     };
     Object.keys(groups).forEach(function (key) {
         const n = document.getElementById("tutor-n-" + key);
@@ -201,16 +211,20 @@ function drawTutoring() {
         }
     });
 
+    // This tab's offers are on screen now, so its notices count as read. The other tabs keep theirs.
+    unreadNotices("tutor:" + tutorTab).forEach(function (n) { tutorNew.add(n.ref_id); });
+    ackNotices("tutor:" + tutorTab);
+
     const rows = groups[tutorTab].filter(matches);
     const empty = {
         available: ["No tutoring listed yet", "Sessions and approved offers will appear here."],
-        mine: teacher ? ["You have not posted any sessions", "Sessions you post appear here."]
+        mine: reviewer ? ["You have not posted any sessions", "Sessions you post appear here."]
             : ["You have not offered to tutor yet", "Your offers appear here with their status."],
-        pending: ["Nothing to approve", "New offers from students will wait here."]
+        pending: ["Nothing to approve", "New offers will wait here."]
     }[tutorTab];
     if (!rows.length) {
         const offer = tutorTab !== "pending" && document.getElementById("tutor-form")
-            ? `<button type="button" class="ghost" onclick="document.getElementById('tu-topic').focus()">${teacher ? "Post a session" : "Offer to tutor"}</button>` : "";
+            ? `<button type="button" class="ghost" onclick="document.getElementById('tu-topic').focus()">${reviewer ? "Post a session" : "Offer to tutor"}</button>` : "";
         list.innerHTML = groups[tutorTab].length
             ? `<p class="empty">Nothing matches these filters.</p>`
             : classState("empty", tutorTab === "pending" ? "check" : "cap", empty[0], empty[1], offer);
@@ -222,11 +236,11 @@ function drawTutoring() {
         if (tutorTab === "pending") {
             actions = `<button class="ghost" data-tutor-status="approved" data-id="${row.id}">Approve</button>
                 <button class="danger" data-tutor-status="rejected" data-id="${row.id}">Reject</button>`;
-        } else if (teacher && row.status === "approved") {
-            // Only teachers mark approved listings full or remove them (enforced by RLS too).
+        } else if (row.status === "approved" && (reviewer || (teacher && row.tutor_id === currentUserId))) {
+            // Reviewers, and teachers on their own sessions (enforced by RLS too).
             actions = `<button class="ghost" data-tutor-full="${row.id}" data-full="${row.is_full}">${row.is_full ? "Mark open" : "Mark full"}</button>
                 <button class="danger" data-tutor-del="${row.id}">Remove</button>`;
-        } else if (!teacher && row.tutor_id === currentUserId && row.status !== "approved") {
+        } else if (row.tutor_id === currentUserId && row.status !== "approved") {
             actions = `<button class="danger" data-tutor-del="${row.id}">${row.status === "pending" ? "Cancel" : "Remove"}</button>`;
         }
         return tutorCard(row, actions);

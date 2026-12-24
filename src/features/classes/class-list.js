@@ -175,7 +175,7 @@ async function renderStudentClass() {
     }
 
     content.innerHTML = `
-        <h2>Classes</h2>
+        <h2>Class Management</h2>
         <p>Join your class with the code from your teacher. Its assignments and updates will show here.</p>
         <section class="panel class-page-panel" id="class-panel">
             <form id="class-join-form" class="grid-form">
@@ -492,6 +492,7 @@ function classCard(item, index) {
         <article class="class-card ${classTone(item.id)}" style="--i:${Math.min(index, 8)}" data-open-class="${safeAttr(item.id)}">
             <div class="class-card-band">
                 <span class="class-avatar" aria-hidden="true">${safe(classInitials(item.name))}</span>
+                ${noticeBadge("class:" + item.id)}
                 ${classRoleBadge(item)}
             </div>
             <div class="class-card-body">

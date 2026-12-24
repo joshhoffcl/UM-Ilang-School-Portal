@@ -99,7 +99,7 @@ function drawMyReports() {
                 </header>
                 ${reportFactsHtml([
                     ["Sent", reportDate(row.created_at, true)],
-                    ["Sent to", row.assigned_to ? myReportNames[row.assigned_to] || "A teacher who has left" : "Any school staff"],
+                    ["Sent to", row.assigned_to ? myReportNames[row.assigned_to] || "A teacher who has left" : row.to_admins ? "All administrators" : "Any staff who review reports"],
                     ["Where", row.location],
                     ["People involved", row.people_involved]
                 ])}

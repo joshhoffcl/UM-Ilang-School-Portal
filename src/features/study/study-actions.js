@@ -13,12 +13,16 @@ document.addEventListener("click", async function (event) {
 
     switch (el.dataset.study) {
         case "home": studyHome("sets"); break;
-        case "tab": studyHome(id); break;
+        case "tab": studyFolderId = ""; studyHome(id); break;
+        case "folder": studyFolderId = id; studyHome("folders"); break;
+        case "new-folder": openFolderDialog(null, id); break;
+        case "edit-folder": openFolderDialog(id); break;
+        case "delete-folder": deleteFolder(id); break;
         case "new-set": studySetForm(null); break;
         case "edit-set": studySetForm(id); break;
         case "delete-set": deleteStudySet(id); break;
         case "copy": copyStudySet(id); break;
-        case "share": toggleShareSet(id, el); break;
+        case "share": openShareDialog(id, el); break;
         case "open": studyOpenSet(id); break;
         case "add-card": studyActiveSetId = id; studyCardForm(null); break;
         case "edit-card": studyCardForm(id); break;

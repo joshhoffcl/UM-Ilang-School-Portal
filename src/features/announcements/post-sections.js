@@ -6,6 +6,11 @@ async function postSections(table, group) {
     return error ? null : data.map(function (row) { return row.class_id; });
 }
 
+// "" when a post was saved. The database words a problem with its files itself (code 22023).
+function postProblem(error, rows, fallback) {
+    return error ? (error.code === "22023" ? error.message : fallback) : rows && !rows.length ? fallback : "";
+}
+
 // Creates a post in the ticked sections, or makes an existing post's copies match them:
 // updates every copy, adds copies for new sections, removes copies for unticked ones (after asking).
 // Returns an error message, "" on success, or null when the user cancelled.
@@ -29,8 +34,9 @@ async function savePostToSections(table, values, pickedIds, group, existingIds) 
 
     if (existingIds.length > removed.length) {
         const { data, error } = await supabaseClient.from(table).update(values).eq("post_group", group).select("id");
-        if (error || !data.length) {
-            return "Could not save the changes. Please try again.";
+        const problem = postProblem(error, data, "Could not save the changes. Please try again.");
+        if (problem) {
+            return problem;
         }
     }
 
@@ -39,7 +45,7 @@ async function savePostToSections(table, values, pickedIds, group, existingIds) 
             return Object.assign({}, values, { class_id: classId, post_group: group, created_by: currentUserId });
         }));
         if (error) {
-            return "Could not post to the new sections. Please try again.";
+            return postProblem(error, null, "Could not post to the new sections. Please try again.");
         }
     }
 

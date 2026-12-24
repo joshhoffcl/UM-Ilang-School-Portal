@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { CloudAlertIcon, FilterIcon, PlusIcon, XIcon } from "lucide-react"
+import { CloudAlertIcon, FilterIcon, PinIcon, PlusIcon, XIcon } from "lucide-react"
 import { Alert, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -36,7 +36,7 @@ export function Dashboard() {
 
   return (
     <>
-      <DayHeader today={today} event={event} />
+      <DayHeader today={today} event={event} feed={feed} />
       <div className="grid min-h-0 min-w-0 flex-1 gap-4 min-[900px]:grid-cols-2">
         <Column>
           <TodoCard />
@@ -94,55 +94,56 @@ function Failed({ children, retry }: { children: ReactNode; retry: () => void })
 
 const Empty = ({ children }: { children: ReactNode }) => <p className="m-0 py-3 text-sm text-muted-foreground">{children}</p>
 
-// ---------------------------------------------------------------- Today's sentence and up to three tiles
+// ---------------------------------------------------------------- Today's sentence and the four stat cards
 
-function DayHeader({ today, event }: { today?: Today; event?: SchoolEvent | null | false }) {
+function DayHeader({ today, event, feed }: { today?: Today; event?: SchoolEvent | null | false; feed?: FeedItem[] | null }) {
   const date = new Date().toLocaleDateString("en-US", { timeZone: SCHOOL_TIME_ZONE, weekday: "long", month: "long", day: "numeric" })
   const hello = `${greetingWord()}, ${firstName(currentProfile?.full_name)}.`
-  const loading = !today || event === undefined || !["ready", "error"].includes(plannerItemsState)
+  const loading = !today || event === undefined || feed === undefined || !["ready", "error"].includes(plannerItemsState)
 
   let summary = hello
-  const tiles: ReactNode[] = []
+  let tiles: ReactNode = null
   if (!loading) {
     const now = schoolNow()
     const tasks = plannerItemsState === "ready" ? plannerTasks : null
     summary += " " + daySummary(today.classes, today.closed, tasks && tasks.filter((t) => !t.done).length, now.minutes)
 
     const next = today.closed === null ? nextClass((today.classes || []).filter((c) => !c.suspended), now.minutes) : null
-    if (next) {
-      const { row } = next
-      const details = [currentRole === "teacher" && row.section, next.now ? "until " + time12(row.end_time) : time12(row.start_time), row.room ? row.room.name : "room to be announced"]
-      tiles.push(<Tile key="class" label={next.now ? "Now" : "Next class"} name={row.subject} onClick={() => showPage("my-schedule")}>{details.filter(Boolean).join(", ")}</Tile>)
-    }
-    if (event !== null) {
-      tiles.push(
-        <Tile key="event" label="Next event" name={event ? event.title : ""} onClick={() => showPage("calendar")}>
-          {!event ? "could not be loaded" : event.event_date === now.date ? "today" : plannerNiceDate(event.event_date)}
-        </Tile>
-      )
-    }
+    const row = next?.row
+    const classDetails = row && [currentRole === "teacher" && row.section, next.now ? "until " + time12(row.end_time) : time12(row.start_time), row.room ? row.room.name : "room to be announced"].filter(Boolean).join(", ")
+    const open = tasks && tasks.filter((t) => !t.done).length
     const due = dueTodos(tasks || [], now.date)
-    if (due.due || due.late) {
-      tiles.push(
-        <Tile key="todos" label="To-dos" name={due.due} onClick={focusTodos}>
-          {due.late && <strong className="font-semibold text-destructive">{due.late}</strong>}
+    const fresh = feed && feed.filter((item) => isNewPost(item.row.created_at)).length
+    tiles = (
+      <>
+        <Tile label={next?.now ? "Now" : "Next class"} name={row ? row.subject : !today.classes ? "Not available" : "None left today"} onClick={() => showPage("my-schedule")}>
+          {classDetails || (today.closed !== null ? "Classes are suspended" : today.classes ? "See the week" : FAILED)}
         </Tile>
-      )
-    }
+        <Tile label="Next event" name={event ? event.title : event === null ? "None coming up" : "Not available"} onClick={() => showPage("calendar")}>
+          {!event ? (event === null ? "Open the calendar" : FAILED) : event.event_date === now.date ? "Today" : plannerNiceDate(event.event_date)}
+        </Tile>
+        <Tile label="To-dos" name={open === null ? "Not available" : open ? open + " to do" : "All done"} onClick={focusTodos}>
+          {due.late ? <strong className="font-semibold text-destructive">{due.late}</strong> : due.due || (open === null ? FAILED : open ? "None due today" : "Nothing left on your list")}
+        </Tile>
+        <Tile label="Announcements" name={fresh == null ? "Not available" : fresh ? fresh + " new" : "Nothing new"} onClick={() => showPage("announcements")}>
+          {fresh == null ? FAILED : "In the last 3 days"}
+        </Tile>
+      </>
+    )
   }
 
   return (
     <header className="day-head">
       <h2>{date}</h2>
       <p id="day-summary" aria-live="polite">{summary}</p>
-      {(loading || tiles.length > 0) && (
-        <ul id="day-facts" aria-busy={loading} className="m-0 mt-2 grid list-none gap-2 p-0 min-[1001px]:grid-cols-3 min-[1001px]:gap-3">
-          {loading ? [1, 2, 3].map((n) => <li key={n} aria-hidden><Skeleton className="h-[84px] rounded-xl max-[1000px]:h-[62px]" /></li>) : tiles}
-        </ul>
-      )}
+      <ul id="day-facts" aria-busy={loading} className="m-0 mt-2 grid list-none grid-cols-2 gap-2 p-0 min-[1001px]:grid-cols-4 min-[1001px]:gap-3">
+        {loading ? [1, 2, 3, 4].map((n) => <li key={n} aria-hidden><Skeleton className="h-[88px] rounded-xl" /></li>) : tiles}
+      </ul>
     </header>
   )
 }
+
+const FAILED = "Could not be loaded"
 
 function focusTodos() {
   const box = document.getElementById("dashboard-todo")
@@ -153,10 +154,10 @@ function focusTodos() {
 function Tile({ label, name, onClick, children }: { label: string; name: string; onClick: () => void; children: ReactNode }) {
   return (
     <li className="m-0 grid min-w-0 p-0">
-      <Button variant="outline" onClick={onClick} className="grid h-auto min-h-[84px] w-full content-center justify-start gap-0.5 rounded-xl px-4 py-2.5 text-left leading-snug font-normal whitespace-normal max-[1000px]:min-h-[62px] max-[1000px]:grid-cols-[auto_minmax(0,1fr)] max-[1000px]:justify-stretch max-[1000px]:gap-x-3">
+      <Button variant="outline" onClick={onClick} className="grid h-full min-h-[88px] w-full content-center justify-stretch gap-0.5 rounded-xl bg-card px-4 py-2.5 text-left leading-snug font-normal whitespace-normal max-sm:px-3">
         <span className="text-muted-foreground">{label}</span>
-        {name && <strong className="text-base leading-snug font-semibold break-words max-[1000px]:order-1 max-[1000px]:col-span-2">{name}</strong>}
-        <span className="text-muted-foreground max-[1000px]:text-right">{children}</span>
+        <strong className="line-clamp-2 text-base leading-snug font-semibold break-words" title={name}>{name}</strong>
+        <span className="line-clamp-2 text-muted-foreground">{children}</span>
       </Button>
     </li>
   )
@@ -380,7 +381,7 @@ function Feed({ items, retry }: { items?: FeedItem[] | null; retry: () => void }
           <div className="flex flex-wrap gap-1.5">
             {isNewPost(row.created_at) && <Badge className="bg-(--sky) text-(--on-primary)">New</Badge>}
             <Badge variant="outline">{FEED_BADGES[kind]}</Badge>
-            {row.pinned && <Badge variant="secondary">Pinned</Badge>}
+            {row.pinned && <Badge variant="secondary"><PinIcon aria-hidden />Pinned</Badge>}
             {kind === "announcement" && !row.class_id && <Badge variant="secondary">{row.audience && row.audience !== "all" ? audienceLabel(row.audience) : "School-wide"}</Badge>}
             {sections.map((name) => <Badge key={name} variant="secondary">{name}</Badge>)}
             {row.subjects && <Badge variant="secondary" className="h-auto max-w-full whitespace-normal">{row.subjects.name}</Badge>}

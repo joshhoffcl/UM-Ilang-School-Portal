@@ -39,7 +39,6 @@ let classTaskSubject = "all";
 // Subjects linked to the open class.
 let classSubjects = [];
 let classDone = null;        // student: Set of assignment ids they submitted; null = could not load
-let classStarted = null;     // student: Set of assignment ids they started but not submitted (completed_at null)
 // Set by a notification (notifications.js): the class and tab to open once the class list has loaded.
 let pendingClassOpen = null;
 let classDoneCounts = null;  // teacher: { assignment_id: students done }; null = could not load

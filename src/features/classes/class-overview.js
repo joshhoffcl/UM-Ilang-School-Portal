@@ -8,7 +8,8 @@ async function tabOverview() {
 
     box.innerHTML = `
         ${sectionHead("Class overview", "",
-            access.teacher ? `<button type="button" class="ghost" data-class-report="overview">${classIcon("download")}Download</button>` : "")}
+            access.teacher ? `<button type="button" class="ghost" data-class-report="progress">${classIcon("sheet")}Export progress</button>
+                <button type="button" class="ghost" data-class-report="overview">${classIcon("download")}Download</button>` : "")}
 
         <ul class="facts cw-facts">
             <li>${access.teacher || access.attendance
@@ -17,7 +18,7 @@ async function tabOverview() {
             <li><button type="button" class="fact" data-tab="assignments"><strong id="cw-stat-tasks">–</strong> ${access.teacher
                 ? `<span data-one="pending assignment" data-many="pending assignments">pending assignments</span>`
                 : `<span data-one="assignment to do" data-many="assignments to do">assignments to do</span>`}</button></li>
-            <li><button type="button" class="fact" data-tab="assignments" data-task-preset="upcoming"><strong id="cw-stat-week">–</strong> <span data-one="due in 7 days" data-many="due in 7 days">due in 7 days</span></button></li>
+            <li><button type="button" class="fact" data-tab="assignments" data-task-preset="not-started"><strong id="cw-stat-week">–</strong> <span data-one="due in 7 days" data-many="due in 7 days">due in 7 days</span></button></li>
             <li><button type="button" class="fact" data-tab="assignments" data-task-preset="overdue"><strong id="cw-stat-overdue">–</strong> <span data-one="past due" data-many="past due">past due</span></button></li>
         </ul>
 
@@ -76,7 +77,7 @@ async function tabOverview() {
         access.attendance
             ? supabaseClient.from("attendance").select("student_id, status").eq("class_id", cls.id).eq("att_date", classTodayString())
             : Promise.resolve(null),
-        supabaseClient.from("schedules").select("*, rooms(name, building)")
+        supabaseClient.from("active_schedules").select("*, rooms(name, building)")
     ]);
 
     if (openClass !== cls || classSection !== "overview" || !document.getElementById("cw-deadlines")) {

@@ -136,13 +136,15 @@ async function renderSettings() {
                 </div>
                 <div class="settings-card">
                     <h4>Password</h4>
-                    <form id="password-form">
+                    <form id="password-form" class="is-stacked" novalidate>
                         <input type="text" name="username" autocomplete="username" value="${safeAttr(currentProfile.Username || email)}" hidden>
-                        <input type="password" id="set-pass" placeholder="New password" minlength="8" autocomplete="new-password" required>
-                        <input type="password" id="set-pass2" placeholder="Confirm new password" minlength="8" autocomplete="new-password" required>
+                        <label>Current password <input type="password" id="set-current" autocomplete="current-password" required></label>
+                        <label>New password <input type="password" id="set-pass" minlength="8" autocomplete="new-password" required aria-describedby="set-pass-help"></label>
+                        <label>Confirm new password <input type="password" id="set-pass2" minlength="8" autocomplete="new-password" required></label>
+                        <span class="hint" id="set-pass-help">At least 8 characters, with a letter and a number.</span>
                         <button type="submit">Change password</button>
                     </form>
-                    <p id="pass-status" class="status"></p>
+                    <p id="pass-status" class="status" role="status"></p>
                 </div>
                 <div class="settings-card">
                     <h4>Session</h4>
@@ -159,8 +161,8 @@ async function renderSettings() {
                         <li><strong>Your name and profile picture</strong> are visible to everyone signed in to EduCentral.</li>
                         <li><strong>Your to-do list and cork board notes</strong> are private to your account.</li>
                         ${currentRole === "student" ? `
-                        <li><strong>Flashcard sets</strong> are private unless you share one; shared sets are visible, read-only, to students of your grade level.</li>
-                        <li><strong>Reports and suggestions</strong> can be sent anonymously. Only the teacher you choose, moderators and administrators read them.</li>
+                        <li><strong>Flashcard sets</strong> are private unless you share one. The people, sections or classmates you choose can read a shared set, not change it.</li>
+                        <li><strong>Reports and suggestions</strong> can be sent anonymously. A report sent to one person is read only by that person; one sent to all administrators, only by administrators.</li>
                         <li><strong>Your class work</strong> (assignments done, attendance, scores) is visible to your class's teachers.</li>` : `
                         <li><strong>Activity you perform</strong> (posting, reviewing, scheduling) is recorded in the activity logs, which administrators and, for class activity, the class's teachers can read.</li>`}
                     </ul>
@@ -187,7 +189,7 @@ async function renderSettings() {
                 <h3 id="set-h-notifications">Notifications</h3>
                 <div class="settings-card">
                     <h4>In-app notifications</h4>
-                    <p class="hint">You are notified about new announcements for you, ${currentRole === "student" ? "new assignments in your class, the review of your reports and Lost and Found items, and schedule changes for your section" : "assignments posted in your classes, reports sent to you, Lost and Found items to review, and schedule changes"}. Menu items show how many are new; opening the page marks them as seen.</p>
+                    <p class="hint">You are notified about new announcements for you, ${currentRole === "student" ? "new assignments in your class, the review of your reports and Lost and Found items, and schedule changes for your section" : "assignments posted in your classes, reports sent to you, Lost and Found items to review, and schedule changes"}. Red counts show how many are new; each one clears when you open what it is about.</p>
                     <p><strong id="set-unread">${notifState.unread}</strong> unread</p>
                     <button type="button" id="set-read-all"${notifState.unread ? "" : " disabled"}>Mark all as read</button>
                 </div>

@@ -17,7 +17,7 @@ function renderCalendarPanel() {
 
     panel.innerHTML = `
         <div class="panel-head">
-            <h3>My calendar</h3>
+            <h3>Personal Calendar</h3>
             <button type="button" class="ghost" data-cal-today>Today</button>
         </div>
         <div class="planner-cal">

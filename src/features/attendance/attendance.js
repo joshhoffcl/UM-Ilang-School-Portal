@@ -1,6 +1,6 @@
 // attendance.js: the attendance sheet of a class.
 
-// Attendance section: date picker, one row per student with four status choices, and saved sheets.
+// Attendance section: date picker, one row per student with four status choices, and the saved sheets.
 function tabAttendance() {
     const box = document.getElementById("class-tab");
     const today = classTodayString();
@@ -16,16 +16,12 @@ function tabAttendance() {
                     <input type="search" id="att-search" placeholder="Find a student" aria-label="Find a student" autocomplete="off">
                 </label>
                 <button type="button" class="ghost" data-att-all>Mark all present</button>
+                <button type="button" class="ghost saved-sheets" data-att-saved>${classIcon("sheet")}Saved Sheets</button>
                 <button type="submit" id="att-save">Save attendance</button>
             </form>
             <div id="att-summary" class="att-summary" aria-live="polite"></div>
             <p id="att-status" class="status" role="status"></p>
             <div id="att-list" aria-busy="true">${classSkeleton("rows", 4)}</div>
-        </section>
-        <section class="panel">
-            <div class="panel-head"><h3>Saved sheets</h3></div>
-            <p class="hint">Pick a day to open its attendance.</p>
-            <div id="att-saved" class="att-saved" aria-busy="true">${classSkeleton("rows", 1)}</div>
         </section>
     `;
 
@@ -36,6 +32,13 @@ function tabAttendance() {
     });
     document.getElementById("att-list").addEventListener("change", updateAttendanceSummary);
     loadAttendance();
+}
+
+// Saved Sheets: every day with saved attendance, to choose which one to open.
+function openSavedSheets() {
+    openAppDialog("Saved sheets", `
+        <p class="hint">Pick a day to open its attendance.</p>
+        <div id="att-saved" class="att-saved" aria-busy="true">${classSkeleton("rows", 2)}</div>`);
     loadAttendanceDates();
 }
 
@@ -62,16 +65,10 @@ async function loadAttendanceDates() {
         }).join("")}</div>`
         : `<p class="empty">No attendance has been saved yet.</p>`;
 
-    markAttendanceDay();
-}
-
-// Highlights the saved-sheet chip that matches the date being viewed.
-function markAttendanceDay() {
-    const date = document.getElementById("att-date");
-    document.querySelectorAll("[data-att-day]").forEach(function (chip) {
-        const on = Boolean(date) && chip.dataset.attDay === date.value;
-        chip.classList.toggle("active", on);
-        chip.setAttribute("aria-pressed", String(on));
+    const date = field("att-date");
+    box.querySelectorAll("[data-att-day]").forEach(function (chip) {
+        chip.classList.toggle("active", chip.dataset.attDay === date);
+        chip.setAttribute("aria-pressed", String(chip.dataset.attDay === date));
     });
 }
 
@@ -92,7 +89,6 @@ async function loadAttendance() {
     list.setAttribute("aria-busy", "true");
     list.innerHTML = classSkeleton("rows", 4);
     document.getElementById("att-summary").innerHTML = "";
-    markAttendanceDay();
 
     const results = await Promise.all([
         supabaseClient.rpc("class_roster", { p_class: cls.id }),
@@ -221,5 +217,4 @@ async function saveAttendance(event) {
     showStatus("att-status", "", false);
     toast("Attendance saved for " + classNiceDate(date) + ".", false);
     loadAttendance();
-    loadAttendanceDates();
 }

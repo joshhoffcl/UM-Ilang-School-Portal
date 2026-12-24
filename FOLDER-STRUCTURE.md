@@ -12,14 +12,14 @@ school-portal-v2/
 ├── ui/                         Pages drawn with React and shadcn/ui (the dashboard so far). npm run build here writes assets/ui/
 ├── src/
 │   ├── app/                    Page switching (navigation.js) and side menu
-│   ├── config/supabase.js      The connection to Supabase
+│   ├── config/                 The connection to Supabase, and the Google client ID for Google Sheets (google.js)
 │   ├── shared/                 Used by several features
-│   │   ├── services/           People's names, photos, PDF files
+│   │   ├── services/           People's names, photos, files on posts, PDF files, CSV and Google Sheets export
 │   │   ├── ui/                 Messages, dialogs, forms, theme, activity table
 │   │   └── utils/              Text escaping, times, CSV, tested rules (logic.js)
 │   └── features/
 │       ├── admin/              User Management, Activity Logs
-│       ├── announcements/      Feed, "Make a post" dialog, class announcements
+│       ├── announcements/      Feed, school banner, "Make a post" dialog, class announcements
 │       ├── assignments/        List, details, status, scores
 │       ├── attendance/         Attendance sheet
 │       ├── auth/               Guidelines, sign-in, session, new password
@@ -33,10 +33,10 @@ school-portal-v2/
 │       ├── planner/            To-do list, cork board, personal calendar
 │       ├── profile/            Picture, name, username, password
 │       ├── reports/            Reports and suggestions
-│       ├── schedules/          Class schedules, exams, rooms, changes, My Schedule
+│       ├── schedules/          Class schedules, categories, exams, rooms, changes, My Schedule
 │       ├── settings/           Settings page
 │       ├── students/           Student accounts
-│       ├── study/              Flashcards & Quiz
+│       ├── study/              Flashcards & Quiz, sharing and folders
 │       ├── subjects/           My subjects, class subjects, subject workspace
 │       ├── teachers/           Creating teacher accounts
 │       └── tutoring/           Tutoring

@@ -45,19 +45,21 @@ async function loadClassAnnouncements() {
         return `
             <article class="cw-ann${row.pinned ? " pinned" : ""}" data-ann="${safeAttr(row.id)}">
                 <div class="cw-ann-top">
-                    <span class="cw-ann-icon">${classIcon("news")}</span>
+                    <span class="cw-ann-icon">${classIcon(row.pinned ? "pin" : "news")}</span>
                     <div>
                         <h4>${safe(row.title)}</h4>
-                        <span class="hint">${classNiceDate(String(row.created_at).slice(0, 10))}${row.author_name ? " · " + safe(row.author_name) : ""}${row.subject_id && subjectName(row.subject_id) ? " · " + safe(subjectName(row.subject_id)) : ""}</span>
+                        <span class="hint">${postedAt(row.created_at)}${row.author_name ? " · " + safe(row.author_name) : ""}${row.subject_id && subjectName(row.subject_id) ? " · " + safe(subjectName(row.subject_id)) : ""}</span>
                     </div>
                     ${annEditButton(row)}
                     ${canRemove ? `<button type="button" class="icon-btn remove" data-cw-ann-del="${safeAttr(row.id)}" data-group="${safeAttr(row.post_group)}" aria-label="Remove announcement ${safeAttr(row.title)}" title="Remove">${classIcon("trash")}</button>` : ""}
                 </div>
-                ${row.pinned ? `<span class="badge new">Pinned</span>` : ""}
-                <p>${safe(row.body)}</p>
+                ${row.pinned || isNewPost(row.created_at) ? `<p class="feed-top">${pinTag(row)}${newTag(row)}</p>` : ""}
+                ${captionHtml(row.body)}
+                ${postFilesHtml(row.attachments)}
             </article>
         `;
     }).join("");
+    loadPostFiles(list);
 }
 
 // Teachers may edit any post here, students their own (the announcements UPDATE policies).

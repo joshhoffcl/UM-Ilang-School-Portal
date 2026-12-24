@@ -3,6 +3,10 @@
 // School days offered when adding a class schedule.
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri"];
 
+function bySchoolDay(a, b) {
+    return DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.start_time.localeCompare(b.start_time);
+}
+
 // ======================================================================
 // Class schedules
 // ======================================================================
@@ -15,14 +19,23 @@ async function renderSchedules() {
     const admin = Boolean(currentProfile && currentProfile.is_admin);
 
     content.innerHTML = `
-        <h2>Class Schedules</h2>
-        <p>${manage ? "Add class schedules and exam rooms. Rooms, teachers and sections that are already busy are blocked." : "Your classes and exam rooms. Ask the administrator if you need to add or change schedules."}</p>
+        <div class="page-head">
+            <div>
+                <h2>Class Schedules</h2>
+                <p>${manage ? "Add class schedules and exam rooms. Rooms, teachers and sections that are already busy are blocked." : "Your classes and exam rooms. Ask the administrator if you need to add or change schedules."}</p>
+            </div>
+            <div class="page-actions">
+                <button type="button" class="ghost" id="sched-download">${classIcon("download")}Download</button>
+                ${admin ? `<button type="button" id="sched-categories">${classIcon("folder")}Manage Schedule Categories</button>` : ""}
+            </div>
+        </div>
         <div class="split split-60">
             <section class="panel split-pane" aria-label="Schedule forms">
                 <div class="split-scroll">
                 ${manage ? `
                 <h3>Class schedule</h3>
                 <form id="schedule-form" class="grid-form sched-form">
+                    <label>Category <select id="sch-category" required></select></label>
                     <label>Teacher <select id="sch-teacher"><option value="${currentUserId}">${safe(currentProfile.full_name)}</option></select></label>
                     <label>Section <input type="text" id="sch-section" list="sch-sections" maxlength="60" required></label>
                     <label>Subject <input type="text" id="sch-subject" maxlength="80" required></label>
@@ -55,20 +68,36 @@ async function renderSchedules() {
             <section class="panel split-pane" aria-labelledby="sched-table-h">
                 <div class="panel-head">
                     <h3 id="sched-table-h">${admin ? "All teachers' schedules" : "My teaching schedule"}</h3>
-                    ${admin ? `<select id="sched-teacher-filter" aria-label="Show teacher"><option value="">All teachers</option></select>` : ""}
+                    <div class="panel-filters">
+                        <select id="sched-category" aria-label="Show category"></select>
+                        ${admin ? `<select id="sched-teacher-filter" aria-label="Show teacher"><option value="">All teachers</option></select>` : ""}
+                    </div>
                 </div>
                 <div id="schedule-list" class="split-scroll" aria-busy="true">${classSkeleton("rows", 5)}</div>
             </section>
         </div>
     `;
 
+    document.getElementById("sched-download").addEventListener("click", openScheduleDownload);
+    document.getElementById("sched-category").addEventListener("change", loadSchedules);
+    if (admin) {
+        document.getElementById("sched-categories").addEventListener("click", openCategoryManager);
+    }
+    await loadScheduleCategories();
+    if (!document.getElementById("sched-category")) {
+        return;  // another page was opened meanwhile
+    }
+
     if (manage) {
         const results = await Promise.all([getRooms(), supabaseClient.rpc("section_options")]);
         const options = results[0].length ? roomOptions(results[0]) : `<option value="">Add rooms first</option>`;
+        if (!document.getElementById("sch-room")) {
+            return;
+        }
         document.getElementById("sch-room").innerHTML = options;
         document.getElementById("exam-room").innerHTML = options;
         document.getElementById("sch-sections").innerHTML = (results[1].data || []).map(function (s) {
-            return `<option value="${safeAttr(s.name)}">Grade ${s.grade_level}${s.strand ? " " + safe(s.strand) : ""}</option>`;
+            return `<option value="${safeAttr(s.name)}">${s.grade_level ? "Grade " + s.grade_level : ""}${s.strand ? " " + safe(s.strand) : ""}</option>`;
         }).join("");
         document.getElementById("schedule-form").addEventListener("submit", addSchedule);
         document.getElementById("exam-form").addEventListener("submit", addExam);
@@ -108,6 +137,7 @@ async function addSchedule(event) {
     const choice = picker && picker.value ? picker.selectedOptions[0] : null;
 
     const entry = {
+        category_id: field("sch-category"),
         subject: field("sch-subject"),
         section: field("sch-section"),
         day: field("sch-day"),
@@ -125,10 +155,11 @@ async function addSchedule(event) {
         return;
     }
 
-    // One read of the day's timetable serves both checks.
+    // One read of the day's timetable serves both checks. Categories are never in use together, so only this one counts.
     const { data: existing } = await supabaseClient
         .from("schedules")
         .select("*")
+        .eq("category_id", entry.category_id)
         .eq("day", entry.day);
 
     const overlapping = (existing || []).filter(function (item) {
@@ -182,18 +213,20 @@ async function addSchedule(event) {
     // Keep the teacher picked, so several classes for one teacher are quick to add.
     ["sch-subject", "sch-section", "sch-start", "sch-end"].forEach(function (id) { document.getElementById(id).value = ""; });
     showStatus("schedule-status", "Schedule added.", false);
+    document.getElementById("sched-category").value = entry.category_id;
     loadSchedules();
 }
 
-// Loads and draws the schedule tables: Time, Room, Section, Other details; one row per class, no empty rows.
+// Loads and draws the chosen category's schedule tables: Time, Room, Section, Other details; one row per class, no empty rows.
 // Teachers see their own classes (by account, or by name on older rows); administrators see every teacher's.
 async function loadSchedules() {
     const list = document.getElementById("schedule-list");
     const admin = Boolean(currentProfile && currentProfile.is_admin);
     const manage = hasPermission(currentProfile, "schedules.manage");
 
-    const { data, error } = await supabaseClient.from("schedules").select("*, rooms(name, building)");
-    if (!document.getElementById("schedule-list")) {
+    const category = field("sched-category");
+    const { data, error } = await supabaseClient.from("schedules").select("*, rooms(name, building)").eq("category_id", category);
+    if (!document.getElementById("schedule-list") || field("sched-category") !== category) {
         return;
     }
     list.setAttribute("aria-busy", "false");
@@ -204,12 +237,7 @@ async function loadSchedules() {
         return;
     }
 
-    const mine = function (row) {
-        return row.teacher_id ? row.teacher_id === currentUserId : row.teacher_name === currentProfile.full_name;
-    };
-    data.sort(function (a, b) {
-        return DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.start_time.localeCompare(b.start_time);
-    });
+    data.sort(bySchoolDay);
 
     const table = function (rows, removable) {
         return buildTable(["Time", "Room", "Section", "Other details"].concat(removable ? [""] : []), rows.map(function (row) {
@@ -224,8 +252,8 @@ async function loadSchedules() {
     };
 
     if (!admin) {
-        const own = data.filter(mine);
-        list.innerHTML = own.length ? table(own, manage) : classState("empty", "clock", "No classes scheduled yet", "Your teaching schedule will appear here.", add);
+        const own = data.filter(isOwnClass);
+        list.innerHTML = own.length ? table(own, manage) : classState("empty", "clock", "No classes in this category", "Your classes for this kind of schedule will appear here.", add);
         return;
     }
 
@@ -249,7 +277,7 @@ async function loadSchedules() {
         <p class="hint">${data.length} classes · ${names.length} teachers · ${rooms} rooms in use</p>
         ${shown.map(function (n) {
             return `<section class="sched-teacher"><h4>${safe(n)} <span class="hint">${byTeacher[n].length} ${byTeacher[n].length === 1 ? "class" : "classes"}</span></h4>${table(byTeacher[n], manage)}</section>`;
-        }).join("")}` : classState("empty", "clock", "No class schedules yet", "Schedules for every teacher will appear here.", add);
+        }).join("")}` : classState("empty", "clock", "No schedules in this category", "Schedules for every teacher will appear here.", add);
 }
 
 // Clicks on this page: show/hide a room for students (data-toggle-room) and remove rows (data-delete).

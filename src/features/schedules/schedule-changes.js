@@ -1,20 +1,32 @@
-// schedule-changes.js: schedule changes (suspensions, room changes, time changes) and today's adjusted timetable.
+// schedule-changes.js: schedule changes (suspensions and time changes) and today's adjusted timetable.
 
-// The kinds of change that can be posted.
-const CHANGE_KINDS = ["Suspension", "Room change", "Time change"];
+// The kinds of change that can be posted. A time change is a notice with a title ("Shortened Class Schedule").
+// Older rows can also be a "Room change", or a time change of one class with its new times; those keep working.
+const CHANGE_KINDS = ["Suspension", "Time change"];
 
-// Classes shown in the change form for the chosen date.
-let changeSchedules = [];
+// Each section's level ("JHS" or "SHS"), so staff views apply a suspension for one level to the right classes.
+let sectionLevels = null;
+async function loadSectionLevels() {
+    if (!sectionLevels && currentRole === "teacher") {
+        const { data } = await supabaseClient.rpc("section_options");
+        sectionLevels = data && Object.fromEntries(data.map(function (c) { return [c.name, c.school_level]; }));
+    }
+}
+
+// Whether a suspension covers a scheduled class. Students are only ever sent the ones for their own level.
+function suspends(change, row) {
+    return change.kind === "Suspension" &&
+        suspensionCovers(change, row, currentRole === "teacher" ? (sectionLevels || {})[row.section] : change.audience);
+}
 
 // Finds the change that applies to a scheduled class: a suspension wins, otherwise the newest room or time change.
+// Call loadSectionLevels first.
 function activeChange(row, changes) {
     const latest = changes.slice().sort(function (a, b) {
         return b.created_at.localeCompare(a.created_at);
     });
 
-    const suspension = latest.find(function (c) {
-        return c.kind === "Suspension" && (c.schedule_id === row.id || (!c.schedule_id && (!c.section || c.section === row.section)));
-    });
+    const suspension = latest.find(function (c) { return suspends(c, row); });
 
     const edit = latest.find(function (c) {
         return c.schedule_id === row.id && c.kind !== "Suspension";
@@ -53,8 +65,9 @@ async function loadTodaySchedule() {
     const { date: today, day } = schoolNow();
 
     const results = await Promise.all([
-        supabaseClient.from("schedules").select("*, rooms(name, building)").eq("day", day),
-        supabaseClient.from("schedule_changes").select("*, rooms(name, building)").eq("change_date", today)
+        supabaseClient.from("active_schedules").select("*, rooms(name, building)").eq("day", day),
+        supabaseClient.from("schedule_changes").select("*, rooms(name, building)").eq("change_date", today),
+        loadSectionLevels()
     ]);
 
     if (results[0].error) {
@@ -62,7 +75,10 @@ async function loadTodaySchedule() {
     }
 
     const changes = results[1].data || [];
-    const closures = changes.filter(function (c) { return c.kind === "Suspension" && !c.schedule_id && !c.section; })
+    // To staff, a suspension for one level is not the whole school.
+    const closures = changes.filter(function (c) {
+        return c.kind === "Suspension" && !c.schedule_id && !c.section && (currentRole !== "teacher" || c.audience === "all");
+    })
         .map(function (c) { return c.reason || ""; });
 
     return {
@@ -84,7 +100,8 @@ async function loadTodaySchedule() {
 // What a change applies to, when it happens and what it does, as plain text.
 function changeTarget(row) {
     return row.schedules ? row.schedules.subject + " (" + row.schedules.section + ")"
-        : row.section ? "All of " + row.section : "Whole school";
+        : row.section ? "All of " + row.section
+        : row.audience && row.audience !== "all" ? audienceLabel(row.audience) : "Whole school";
 }
 
 function changeWhen(row) {
@@ -95,59 +112,69 @@ function changeDetail(row) {
     if (row.kind === "Room change") {
         return "Moved to " + (row.rooms ? row.rooms.name + (row.rooms.building ? " (" + row.rooms.building + ")" : "") : "a room to be announced");
     }
+    if (row.title) {
+        return row.title;
+    }
     return row.kind === "Time change" ? "New time " + time12(row.new_start) + " to " + time12(row.new_end) : "No class";
 }
 
 // The schedule change fields of the Make a post dialog (post-dialog.js); startChangeForm brings them to life.
+// Students post only for their own section, so recipients are a choice for staff.
 function changeFieldsHtml() {
     return `
-        <div class="post-row">
+        <label>Change <select id="chg-kind">${CHANGE_KINDS.map(function (k) { return `<option>${k}</option>`; }).join("")}</select></label>
+        <div class="post-row" data-chg="Suspension">
             <label>Date <input type="date" id="chg-date" value="${schoolNow().date}" min="${schoolNow().date}" required></label>
-            <label>Change <select id="chg-kind">${CHANGE_KINDS.map(function (k) { return `<option>${k}</option>`; }).join("")}</select></label>
-        </div>
-        <label>Applies to <select id="chg-target"></select></label>
-        <label id="chg-room-wrap" hidden>New room <select id="chg-room"></select></label>
-        <div class="post-row" id="chg-time-wrap" hidden>
-            <label>New start <input type="time" id="chg-start"></label>
-            <label>New end <input type="time" id="chg-end"></label>
+            <label>Applies to <select id="chg-target"></select></label>
         </div>
         <label>Linked event <select id="chg-event"></select></label>
-        <label>Reason <input type="text" id="chg-reason" maxlength="200"></label>`;
+        <p class="hint" data-chg="Time change">The change is dated on the linked event's day, or today when there is no event.</p>
+        <label data-chg="Time change">Title <input type="text" id="chg-title" maxlength="140" placeholder="Shortened Class Schedule"></label>
+        <label>Reason <input type="text" id="chg-reason" maxlength="200"></label>
+        ${currentRole === "teacher" ? `
+        <label id="chg-audience-wrap">Recipients
+            <select id="chg-audience">
+                <option value="all">Everyone</option>
+                <option value="JHS">Junior High School</option>
+                <option value="SHS">Senior High School</option>
+            </select>
+        </label>` : ""}`;
 }
 
-async function startChangeForm() {
+function startChangeForm() {
     document.getElementById("chg-date").addEventListener("change", refreshChangeForm);
     document.getElementById("chg-kind").addEventListener("change", refreshChangeForm);
+    document.getElementById("chg-target").addEventListener("change", showChangeRecipients);
     refreshChangeForm();
-    const rooms = await getRooms();
-    const box = document.getElementById("chg-room");
-    if (box) {
-        box.innerHTML = roomOptions(rooms.filter(function (r) { return currentRole === "teacher" || r.student_visible; }));
+}
+
+// Recipients are chosen for a time change or a whole-school suspension; one section or class already says who.
+function showChangeRecipients() {
+    const wrap = document.getElementById("chg-audience-wrap");
+    if (wrap) {
+        wrap.hidden = field("chg-kind") === "Suspension" && field("chg-target") !== "all";
     }
 }
 
-// Refreshes the change form's class list for the chosen date and kind of change.
+// Refreshes the change form for the chosen kind and date: what it can apply to, and the events it can be linked to.
 async function refreshChangeForm() {
-    const date = field("chg-date");
     const kind = field("chg-kind");
-    const teacher = currentRole === "teacher";
-    const kindFields = function () {
-        document.getElementById("chg-room-wrap").hidden = kind !== "Room change";
-        document.getElementById("chg-time-wrap").hidden = kind !== "Time change";
-    };
-    kindFields();
-    if (!date) {
+    const date = field("chg-date");
+    const suspension = kind === "Suspension";
+    document.querySelectorAll("[data-chg]").forEach(function (part) { part.hidden = part.dataset.chg !== kind; });
+    showChangeRecipients();
+    if (suspension && !date) {
         return;
     }
 
     // Row level security gives a student their own section's classes only.
-    const [{ data }, { data: events }] = await Promise.all([
-        supabaseClient
-            .from("schedules")
-            .select("id, subject, section, start_time, end_time")
-            .eq("day", WEEKDAYS[new Date(date + "T00:00:00").getDay()])
-            .order("start_time"),
-        supabaseClient.from("events").select("id, title").eq("event_date", date)
+    const events = supabaseClient.from("events").select("id, title, event_date").order("event_date").limit(100);
+    const [{ data }, { data: eventRows }] = await Promise.all([
+        suspension
+            ? supabaseClient.from("active_schedules").select("id, subject, section, start_time")
+                .eq("day", WEEKDAYS[new Date(date + "T00:00:00").getDay()]).order("start_time")
+            : { data: [] },
+        suspension ? events.eq("event_date", date) : events.gte("event_date", schoolNow().date)
     ]);
 
     // The dialog was closed, or the date or kind was changed again while loading.
@@ -155,95 +182,63 @@ async function refreshChangeForm() {
         return;
     }
 
-    changeSchedules = data || [];
-
-    let options = "";
-
-    if (kind === "Suspension") {
-        options += teacher ? `<option value="all">Whole school</option>` : "";
-
-        const sections = changeSchedules.map(function (s) { return s.section; }).filter(function (value, index, list) {
-            return list.indexOf(value) === index;
-        });
-
-        sections.forEach(function (section) {
-            options += `<option value="section:${safeAttr(section)}">All of ${safe(section)}</option>`;
-        });
+    if (suspension) {
+        const sections = Array.from(new Set((data || []).map(function (s) { return s.section; })));
+        document.getElementById("chg-target").innerHTML =
+            (currentRole === "teacher" ? `<option value="all">Whole school or one level</option>` : "") +
+            sections.map(function (s) { return `<option value="section:${safeAttr(s)}">All of ${safe(s)}</option>`; }).join("") +
+            (data || []).map(function (s) {
+                return `<option value="class:${s.id}">${safe(s.subject)} (${safe(s.section)}) ${time12(s.start_time)}</option>`;
+            }).join("") || `<option value="">No classes on that day</option>`;
+        showChangeRecipients();
     }
 
-    options += changeSchedules.map(function (s) {
-        return `<option value="class:${s.id}">${safe(s.subject)} (${safe(s.section)}) ${time12(s.start_time)}</option>`;
-    }).join("");
-
-    document.getElementById("chg-target").innerHTML = options || `<option value="">No classes on that day</option>`;
-
-    document.getElementById("chg-event").innerHTML =
-        `<option value="">No linked event</option>` +
-        (events || []).map(function (e) { return `<option value="${e.id}">${safe(e.title)}</option>`; }).join("");
+    document.getElementById("chg-event").innerHTML = `<option value="">No linked event</option>` +
+        (eventRows || []).map(function (e) {
+            return `<option value="${e.id}" data-date="${e.event_date}">${safe(e.title)}${suspension ? "" : " (" + classNiceDate(e.event_date) + ")"}</option>`;
+        }).join("");
 }
 
-// Saves a schedule change from the form. Returns an error message, or "" when it was saved.
-async function saveChange() {
-    const kind = field("chg-kind");
-    const target = field("chg-target");
-
-    if (!field("chg-date")) {
-        return "Choose a date.";
-    }
-    if (!target) {
-        return "There is nothing to change on that day.";
-    }
-
+// Saves a schedule change from the form, with the images and files chosen in it (files: a postFilePicker).
+// Returns an error message, or "" when it was saved.
+async function saveChange(files) {
+    const suspension = field("chg-kind") === "Suspension";
+    const target = suspension ? field("chg-target") : "";
+    const linked = document.getElementById("chg-event").selectedOptions[0];
     const entry = {
-        change_date: field("chg-date"),
-        kind: kind,
+        kind: field("chg-kind"),
+        title: suspension ? null : field("chg-title"),
+        change_date: suspension ? field("chg-date") : (linked && linked.dataset.date) || schoolNow().date,
         section: null,
         schedule_id: null,
-        new_room_id: null,
-        new_start: null,
-        new_end: null,
+        audience: "all",
         reason: field("chg-reason"),
         event_id: field("chg-event") || null,
         created_by: currentUserId,
         author_name: currentProfile.full_name
     };
 
+    if (!entry.change_date) {
+        return "Choose a date.";
+    }
+    if (suspension && !target) {
+        return "There is nothing to change on that day.";
+    }
+    if (!suspension && !entry.title) {
+        return "Enter a title, for example Shortened Class Schedule.";
+    }
+
     if (target.indexOf("section:") === 0) {
         entry.section = target.slice(8);
     } else if (target.indexOf("class:") === 0) {
         entry.schedule_id = target.slice(6);
+    } else if (currentRole === "teacher") {
+        entry.audience = field("chg-audience");
+    } else {
+        entry.section = currentProfile.section;
     }
 
-    if (kind === "Room change") {
-        entry.new_room_id = field("chg-room");
-        const scheduled = changeSchedules.find(function (s) { return s.id === entry.schedule_id; });
-
-        const { data: rooms, error: checkError } = await supabaseClient.rpc("room_availability", {
-            p_date: entry.change_date,
-            p_start: shortTime(scheduled.start_time),
-            p_end: shortTime(scheduled.end_time)
-        });
-
-        if (checkError) {
-            return "Could not check the room. Please try again.";
-        }
-
-        const chosen = rooms.find(function (room) { return room.room_id === entry.new_room_id; });
-
-        if (!chosen || !chosen.is_free) {
-            return "That room is occupied at the class time. Pick another room.";
-        }
-    }
-
-    if (kind === "Time change") {
-        entry.new_start = field("chg-start");
-        entry.new_end = field("chg-end");
-
-        if (!entry.new_start || !entry.new_end || entry.new_end <= entry.new_start) {
-            return "Set a new start time and an end time after it.";
-        }
-    }
-
+    entry.attachments = await files.upload();
     const { error } = await supabaseClient.from("schedule_changes").insert(entry);
 
     return error ? "Could not save the change. Please try again." : "";

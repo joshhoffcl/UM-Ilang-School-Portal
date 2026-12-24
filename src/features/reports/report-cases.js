@@ -5,7 +5,7 @@
 // ======================================================================
 // Who a report was sent to.
 function sentToLabel(row) {
-    return !row.assigned_to ? "Any school staff" : row.assigned_to === currentUserId ? "You" : row.assigned_name || "A teacher who has left";
+    return row.to_admins ? "All administrators" : !row.assigned_to ? "Any staff who review reports" : row.assigned_to === currentUserId ? "You" : row.assigned_name || "A teacher who has left";
 }
 
 function reporterLabel(row) {
@@ -187,13 +187,14 @@ function drawCase() {
     const id = String(row.id);
     const suggestion = row.kind === "Suggestion";
     const closed = isClosed(row);
-    const locked = row.status === "Escalated" && !reportModerator();
+    const locked = row.status === "Escalated" && !reportModerator() && !row.assigned_to;
     const writing = !locked && (reportDrafts.has(id) || !row.response);
     // The next one this account can act on.
     const next = closed && !reportView.closed && !reportView.q.trim() &&
         shownCases().find(function (group) { return group.status !== "Escalated" || reportModerator(); });
     const more = locked ? [] : [
-        !suggestion && !closed && row.status !== "Escalated" ? ["Escalate to guidance staff", "Escalated"] : null,
+        // Escalating never shows a report to more people, so it is only offered where guidance staff can already read it.
+        !suggestion && !closed && row.status !== "Escalated" && !row.assigned_to && !row.to_admins ? ["Escalate to guidance staff", "Escalated"] : null,
         row.status === "Escalated" ? ["Hand back to teachers", "In review"] : null,
         !closed ? ["Dismiss", "Dismissed"] : null
     ].filter(Boolean);
@@ -237,13 +238,13 @@ function drawCase() {
                 }).join("")}
                 ${writing ? `<button type="submit" value="" id="case-send" class="study-second">${row.response ? "Save reply" : "Send reply"}</button>` : ""}
                 ${writing && row.response ? `<button type="button" class="study-link" data-case-cancel>Cancel</button>` : ""}
-                <details class="case-more">
+                ${more.length || closed ? `<details class="case-more">
                     <summary>More</summary>
                     <div>
                         ${more.map(function (step) { return `<button type="submit" value="${step[1]}" data-label="${step[0]}">${step[0]}</button>`; }).join("")}
-                        <button type="button" class="is-danger" data-remove-report="${id}">Remove for good</button>
+                        ${closed ? `<button type="button" class="is-danger" data-remove-report="${id}">Delete report</button>` : ""}
                     </div>
-                </details>
+                </details>` : ""}
             </div>
         </form>
     `;
@@ -432,19 +433,19 @@ document.addEventListener("click", async function (event) {
     }
     const cases = document.getElementById("cases");
     if (!await askConfirm(cases
-        ? "Remove this for good? The sender will lose it too, along with any reply. To close it but keep the record, use Dismiss instead."
+        ? "Delete this closed report for good? The sender loses it too, along with any reply. The activity log keeps a note that it was deleted, without what it said."
         : "Remove this for good? School staff will no longer see it either. This cannot be undone.")) {
         return;
     }
     const id = button.dataset.removeReport;
     const { error } = await supabaseClient.rpc("delete_report", { p_id: id });
     if (error) {
-        toast("Could not remove. Please try again.");
+        toast(error.code === "42501" ? error.message + "." : "Could not delete it. Please try again.");
         return;
     }
     reportDrafts.delete(id);
     reportCache = reportCache.filter(function (row) { return String(row.id) !== id; });
-    toast("Removed.", false);
+    toast("Deleted.", "success");
     if (document.getElementById("cases")) {
         openFirstCase();
     } else if (document.getElementById("my-reports")) {

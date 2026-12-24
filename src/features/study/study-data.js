@@ -1,9 +1,6 @@
 // study-data.js: Flashcards & Quiz data. Sets are saved in this browser first, then synced to the study_sets table so they
 // follow the user's account.
 
-// Difficulty levels a set can have.
-const STUDY_DIFFICULTIES = ["Mixed", "Easy", "Medium", "Hard"];
-
 // Study state: the user's sets and quiz history, whose data is loaded, the cloud sync state,
 // and the set, review session and quiz currently open.
 let studySets = [];
@@ -16,7 +13,7 @@ let studyReview = null;
 let studyLearning = [];     // ids of cards sorted into "Still learning", kept on this device
 let studyQuiz = null;
 let studyShared = null;     // sets other people shared with this user (read-only), null until loaded
-let studySharedError = false;
+let pendingStudyOpen = "";  // the shared set a notification wants opened
 
 
 // ======================================================================
@@ -56,6 +53,8 @@ function ensureStudyData() {
     studySets = studyReadList("sets").map(normalizeSet).filter(Boolean);
     studyHistory = studyReadList("history");
     studyLearning = studyReadList("learning");
+    studyShared = studyFolders = null;
+    studyShares = {};
     studyLoadedFor = currentUserId;
     studyCloud = "idle";
 }
@@ -116,7 +115,6 @@ function normalizeSet(set) {
         title: String(set.title || "Untitled set").slice(0, 100),
         subject: String(set.subject || "").slice(0, 100),
         description: String(set.description || "").slice(0, 1000),
-        difficulty: STUDY_DIFFICULTIES.includes(set.difficulty) ? set.difficulty : "Mixed",
         cards: (Array.isArray(set.cards) ? set.cards : []).map(normalizeCard).filter(Boolean),
         createdAt: set.createdAt || set.created_at || now,
         updatedAt: set.updatedAt || set.updated_at || now,
@@ -155,7 +153,6 @@ function setToRow(set) {
         title: set.title.slice(0, 100) || "Untitled set",
         subject: set.subject.slice(0, 100),
         description: set.description.slice(0, 1000),
-        difficulty: set.difficulty,
         cards: set.cards,
         shared: Boolean(set.shared),
         created_at: set.createdAt,

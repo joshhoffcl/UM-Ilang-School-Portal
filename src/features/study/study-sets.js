@@ -16,11 +16,6 @@ function studySetForm(id) {
             <label>Subject
                 <input type="text" id="set-subject" placeholder="For example, Science" maxlength="100" value="${set ? safeAttr(set.subject) : ""}">
             </label>
-            <label>Difficulty
-                <select id="set-difficulty">
-                    ${STUDY_DIFFICULTIES.map(function (d) { return `<option ${set && set.difficulty === d ? "selected" : ""}>${d}</option>`; }).join("")}
-                </select>
-            </label>
             <label>Description (optional)
                 <textarea id="set-description" maxlength="1000" rows="3">${set ? safe(set.description) : ""}</textarea>
             </label>
@@ -36,7 +31,6 @@ function studySetForm(id) {
         const values = {
             title: document.getElementById("set-title").value.trim(),
             subject: document.getElementById("set-subject").value.trim(),
-            difficulty: document.getElementById("set-difficulty").value,
             description: document.getElementById("set-description").value.trim()
         };
 
@@ -115,7 +109,10 @@ function studyOpenSet(id) {
     const count = set.cards.length;
     const own = ownsSet(set);
     const learning = stillLearning(set).length;
-    const about = safe(set.subject || "General") + " · " + safe(set.difficulty);
+    const about = safe(set.subject || "General");
+    if (!own) {
+        ackNotices("study:" + id);  // opened, so its notice is read
+    }
 
     studyContent().innerHTML = `
         ${own
@@ -130,6 +127,7 @@ function studyOpenSet(id) {
         <div class="study-more">
             <button type="button" class="study-link" data-study="copy" data-id="${set.id}">${own ? "Make a copy" : "Save a copy"}</button>
             ${own ? `<button type="button" class="study-link" data-study="edit-set" data-id="${set.id}">Edit details</button>` : ""}
+            <span id="study-folder-pick"></span>
         </div>
         ${own ? sharePanel(set) : ""}
         <div class="study-list-head">
@@ -140,6 +138,7 @@ function studyOpenSet(id) {
             ? `<ol class="card-rows">${set.cards.map(function (card, index) { return `<li>${studyCardRow(card, index, own)}</li>`; }).join("")}</ol>`
             : `<p class="empty">${own ? "No cards yet. Add your first question and answer." : "This set has no cards yet."}</p>`}
     `;
+    drawFolderPick(id);
 }
 
 // One card in a set's list: question, answer and a note of what else it holds.
@@ -192,15 +191,11 @@ function studyCardForm(cardId) {
             <label>Explanation, shown with the answer (optional)
                 <textarea id="card-explanation" maxlength="1000" rows="2">${card ? safe(card.explanation) : ""}</textarea>
             </label>
-            <label>Image (optional)
-                <input type="file" id="card-image" accept="image/*">
-            </label>
+            <div class="form-actions">
+                <button type="button" class="ghost" id="card-image-add">${classIcon("image")}Add an image (optional)</button>
+                <input type="file" id="card-image" accept="image/*" hidden>
+            </div>
             <div id="card-image-preview" class="image-preview"></div>
-            <label>Document (optional)
-                <input type="file" id="card-file" accept=".txt,.pdf,.doc,.docx">
-            </label>
-            <p class="hint">Text files are read and saved with the card. PDF and Word files are attached by name only.</p>
-            <p class="hint" id="card-file-name">${card && card.attachmentName ? "Current attachment: " + safe(card.attachmentName) : ""}</p>
             <div class="form-actions">
                 <button type="submit">${card ? "Save flashcard" : "Add flashcard"}</button>
                 ${card
@@ -226,6 +221,7 @@ function studyCardForm(cardId) {
     }
     showImage();
 
+    document.getElementById("card-image-add").addEventListener("click", function () { document.getElementById("card-image").click(); });
     document.getElementById("card-image").addEventListener("change", async function () {
         const file = this.files[0];
         if (!file) {
@@ -240,11 +236,6 @@ function studyCardForm(cardId) {
         }
     });
 
-    document.getElementById("card-file").addEventListener("change", function () {
-        const file = this.files[0];
-        document.getElementById("card-file-name").textContent = file ? "Selected: " + file.name : "";
-    });
-
     let addAnother = false;
     const another = document.getElementById("card-save-another");
     if (another) {
@@ -254,7 +245,7 @@ function studyCardForm(cardId) {
         });
     }
 
-    document.getElementById("card-form").addEventListener("submit", async function (event) {
+    document.getElementById("card-form").addEventListener("submit", function (event) {
         event.preventDefault();
         const question = document.getElementById("card-question").value.trim();
         const answer = document.getElementById("card-answer").value.trim();
@@ -277,14 +268,6 @@ function studyCardForm(cardId) {
             return;
         }
 
-        let attachmentName = card ? card.attachmentName : "";
-        let attachmentText = card ? card.attachmentText : "";
-        const file = document.getElementById("card-file").files[0];
-        if (file) {
-            attachmentName = file.name;
-            attachmentText = /\.(txt|md)$/i.test(file.name) || file.type === "text/plain" ? (await file.text()).slice(0, 20000) : "";
-        }
-
         const data = normalizeCard({
             id: card ? card.id : studyId(),
             question: question,
@@ -293,8 +276,9 @@ function studyCardForm(cardId) {
             choices: choices,
             explanation: document.getElementById("card-explanation").value.trim(),
             image: image,
-            attachmentName: attachmentName,
-            attachmentText: attachmentText
+            // Documents can no longer be added; a card that has one keeps it.
+            attachmentName: card ? card.attachmentName : "",
+            attachmentText: card ? card.attachmentText : ""
         });
 
         if (card) {

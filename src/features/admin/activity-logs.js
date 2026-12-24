@@ -6,12 +6,13 @@
 const LOG_KINDS = [
     ["all", "All activity", null],
     ["announcements", "Announcements", "announcements"],
-    ["assignments", "Assignments", "assignments"],
+    // Everything done inside a class, class announcements included (they carry a class_id).
+    ["classes", "Class Management", ["classes", "class_members", "class_teachers", "subject_classes", "attendance",
+        "assignments", "assignment_completions", "assignment_scores"]],
     ["reports", "Reports and suggestions", "reports"],
     ["lost_found", "Lost and Found", "lost_found"],
     ["events", "Events", "events"],
-    ["schedules", "Schedules and exams", ["schedules", "exam_assignments"]],
-    ["classes", "Classes and accounts", ["classes", "class_members"]]
+    ["schedules", "Schedules and exams", ["schedules", "schedule_categories", "schedule_changes", "exam_assignments"]]
 ];
 let logRows = null;
 
@@ -25,11 +26,12 @@ async function renderLogs() {
         <div class="page-head">
             <div>
                 <h2>Activity Logs</h2>
-                <p>Who did what in EduCentral, and when: announcements, assignments, reports, Lost and Found, events, schedules and accounts.</p>
+                <p>Who did what in EduCentral, and when: announcements, class management, reports, Lost and Found, events, schedules and accounts.</p>
             </div>
             <div class="page-actions">
                 <button type="button" class="ghost" data-log-csv><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download CSV</button>
                 <button type="button" class="ghost" data-log-reload><svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>Refresh</button>
+                <button type="button" class="danger" data-log-clear><svg class="ico" aria-hidden="true"><use href="#i-trash"/></svg>Clear logs</button>
             </div>
         </div>
         <div class="log-toolbar">
@@ -52,7 +54,7 @@ async function renderLogs() {
 
 async function loadLogs() {
     const { data, error } = await supabaseClient.from("activity_log")
-        .select("actor_name, actor_role, action, description, status, ref_table, created_at")
+        .select("actor_name, actor_role, action, description, status, ref_table, class_id, created_at")
         .order("created_at", { ascending: false }).limit(500);
     const box = document.getElementById("log-list");
     if (!box) {
@@ -78,7 +80,7 @@ function filteredLogs() {
     const to = field("log-to");
     return (logRows || []).filter(function (r) {
         const day = schoolNow(new Date(r.created_at)).date;
-        return (!tables || tables.indexOf(r.ref_table) !== -1)
+        return (!tables || tables.indexOf(r.ref_table) !== -1 || (kind[0] === "classes" && r.class_id))
             && (!from || day >= from) && (!to || day <= to)
             && (!term || [r.actor_name, r.action, r.description, r.status].join(" ").toLowerCase().indexOf(term) !== -1);
     });
@@ -98,11 +100,18 @@ function drawLogs() {
         : rows.length ? activityTable(rows, true) : `<p class="empty">No activity matches your search and filters.</p>`;
 }
 
-document.addEventListener("click", function (event) {
+document.addEventListener("click", async function (event) {
     if (currentPage !== "logs") {
         return;
     }
     if (event.target.closest("[data-log-reload]")) {
+        loadLogs();
+    } else if (event.target.closest("[data-log-clear]")) {
+        if (!await askConfirm("Clear every activity log, including older ones not shown here and the logs teachers see inside their classes? This cannot be undone. Download a CSV first if you need a copy.")) {
+            return;
+        }
+        const { data, error } = await supabaseClient.rpc("clear_activity_log");
+        toast(error ? "Could not clear the logs. Please try again." : data + (data === 1 ? " log entry" : " log entries") + " cleared.", error ? "error" : "success");
         loadLogs();
     } else if (event.target.closest("[data-log-csv]") && logRows) {
         const lines = [csvLine(["User", "Role", "Activity", "Description", "Date", "Time", "Status"])].concat(filteredLogs().map(function (r) {

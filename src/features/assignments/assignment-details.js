@@ -9,7 +9,7 @@ function openTaskDialog(id) {
     }
 }
 
-// Draws the open details dialog (again after a student starts, finishes or unsubmits the task).
+// Draws the open details dialog (again after a student submits or unsubmits the task).
 function drawTaskDetail(id) {
     const box = document.getElementById("task-detail");
     const task = (classTasks || []).find(function (t) { return t.id === id; });
@@ -42,13 +42,13 @@ function drawTaskDetail(id) {
         <div class="task-split-main">
         ${part("Instructions", task.instructions) || part("Instructions", task.details) || `<section class="ws-section"><h4>Instructions</h4><p class="hint">No instructions were added.</p></section>`}
         ${task.instructions ? part("Details", task.details) : ""}
+        ${(task.attachments || []).length ? `<section class="ws-section"><h4>Images and files</h4>${postFilesHtml(task.attachments)}</section>` : ""}
         ${part("Rubric", task.criteria) || `<section class="ws-section"><h4>Rubric</h4><p class="hint">No rubric for this assignment.</p></section>`}
         ${!access.teacher && status ? `
         <div class="ctask-actions">
             ${status === "submitted"
                 ? `<button type="button" class="ghost" data-task-step="undo" data-id="${safeAttr(id)}">Unsubmit</button>`
-                : `${status === "not-started" ? `<button type="button" class="ghost" data-task-step="start" data-id="${safeAttr(id)}">Start</button>` : ""}
-            <button type="button" data-task-step="done" data-id="${safeAttr(id)}">${classIcon("check")}Mark as done</button>`}
+                : `<button type="button" data-task-step="done" data-id="${safeAttr(id)}">${classIcon("check")}Mark as done</button>`}
         </div>` : ""}
         ${mayChange ? `
         <div class="ctask-actions">
@@ -56,7 +56,8 @@ function drawTaskDetail(id) {
             ${access.teacher ? `
             <button type="button" class="ghost" data-task-progress="${safeAttr(id)}" aria-expanded="false" aria-controls="progress-${safeAttr(id)}">Student progress</button>
             ${total
-                ? `<button type="button" class="ghost" data-task-scores="${safeAttr(id)}" aria-expanded="false" aria-controls="scores-${safeAttr(id)}">Scores</button>`
+                ? `<button type="button" class="ghost" data-task-scores="${safeAttr(id)}" aria-expanded="false" aria-controls="scores-${safeAttr(id)}">Scores</button>
+                <button type="button" class="ghost" data-class-report="scores" data-id="${safeAttr(id)}">Export scores</button>`
                 : `<span class="hint">Set a total score to enter student scores.</span>`}` : ""}
             <button type="button" class="danger" data-cdel="assignments" data-id="${safeAttr(id)}" data-group="${safeAttr(task.post_group)}">Remove</button>
         </div>
@@ -65,11 +66,12 @@ function drawTaskDetail(id) {
         </div>
         <section class="task-split-side" aria-label="Assignment information">
             <h4>Assignment information</h4>
-            <p class="task-detail-status">${status ? taskStatusTag(status) : ""}${isNewPost(task.created_at) ? `<span class="badge-new">New</span>` : ""}</p>
+            <p class="task-detail-status">${status ? taskStatusTag(status) : ""}${newTag(task)}</p>
             <dl class="ws-facts">${facts.map(function (f) { return `<div><dt>${f[0]}</dt><dd>${safe(f[1])}</dd></div>`; }).join("")}</dl>
         </section>
         </div>
     `;
+    loadPostFiles(box);
 }
 
 // Opens the Make a post dialog (post-dialog.js) for the open class or subject. editing: { task } or { announcement }.

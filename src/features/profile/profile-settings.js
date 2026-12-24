@@ -134,19 +134,52 @@ async function saveUsername(event) {
         : "Username saved.", false);
 }
 
-// Changes the password after checking both boxes match.
+// Whether a password is the signed-in user's own. Signs in on a separate connection that is never saved, so the
+// session in use stays as it is. Returns "" when it is right, otherwise what to tell the user.
+async function currentPasswordProblem(password) {
+    const { data } = await supabaseClient.auth.getUser();
+    if (!data || !data.user) {
+        return "Could not check your current password. Check your connection and try again.";
+    }
+    const checker = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "password-check" }
+    });
+    const { error } = await checker.auth.signInWithPassword({ email: data.user.email, password: password });
+    if (!error) {
+        checker.auth.signOut({ scope: "local" });
+        return "";
+    }
+    return error.status === 400 ? "Your current password is not correct."
+        : error.status === 429 ? "Too many tries. Wait a few minutes, then try again."
+        : "Could not check your current password. Check your connection and try again.";
+}
+
+// Changes the password once the current one is right and the new one is entered the same way twice.
 async function savePassword(event) {
     event.preventDefault();
 
+    const current = document.getElementById("set-current").value;
     const first = document.getElementById("set-pass").value;
     const second = document.getElementById("set-pass2").value;
-
-    if (first !== second) {
-        showStatus("pass-status", "The two passwords do not match.", true);
+    const problem = !current ? ["set-current", "Enter your current password."]
+        : first.length < 8 || !/[A-Za-z]/.test(first) || !/\d/.test(first) ? ["set-pass", "Use at least 8 characters, with a letter and a number, for the new password."]
+        : first === current ? ["set-pass", "Choose a new password that is different from the current one."]
+        : first !== second ? ["set-pass2", "The new password and its confirmation do not match."] : null;
+    if (problem) {
+        showStatus("pass-status", problem[1], true);
+        document.getElementById(problem[0]).focus();
         return;
     }
 
-    const { error } = await supabaseClient.auth.updateUser({ password: first });
+    const button = event.target.querySelector("button");
+    button.disabled = true;
+    showStatus("pass-status", "Checking...", false);
+    const wrong = await currentPasswordProblem(current);
+    const { error } = wrong ? { error: { message: wrong } } : await supabaseClient.auth.updateUser({ password: first });
+    button.disabled = false;
+    if (!document.getElementById("pass-status")) {
+        return;  // left the page meanwhile
+    }
 
     if (error) {
         showStatus("pass-status", error.message, true);

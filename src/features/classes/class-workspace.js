@@ -63,7 +63,6 @@ async function openClassDetail(id, section, task) {
     classTasks = null;
     classSubjects = [];
     classDone = null;
-    classStarted = null;
     classDoneCounts = null;
     classStudentCount = 0;
     classTaskFilter = "all";
@@ -100,7 +99,7 @@ async function openClassDetail(id, section, task) {
                 <nav class="cw-menu" aria-label="Class sections">
                     <span class="crumb">Class menu</span>
                     ${sections.map(function (s) {
-                        return `<button type="button" class="cw-link" data-tab="${s[0]}">${classIcon(s[2])}<span>${s[1]}</span></button>`;
+                        return `<button type="button" class="cw-link" data-tab="${s[0]}">${classIcon(s[2])}<span>${s[1]}</span>${noticeBadge("class:" + item.id + (s[0] === "overview" ? "" : ":" + s[0]))}</button>`;
                     }).join("")}
                 </nav>
 
@@ -108,7 +107,8 @@ async function openClassDetail(id, section, task) {
 
                 <section class="panel cw-side" role="complementary" aria-labelledby="cw-ann-heading">
                     <div class="panel-head">
-                        <h3 id="cw-ann-heading">Announcements</h3>
+                        <h3 id="cw-ann-heading">Announcements ${noticeBadge("class:" + item.id + ":announcements")}</h3>
+                        <button type="button" class="btn-link mark-read" data-read-announcements>Mark as read</button>
                         ${access.post ? `<button type="button" class="ghost" data-cw-post="class">${classIcon("plus")}Add</button>` : ""}
                     </div>
                     <div id="cw-ann-list" aria-busy="true">${classSkeleton("rows", 2)}</div>
@@ -131,6 +131,10 @@ function showTab(name) {
     }
 
     classSection = name;
+    // Overview shows only counts, so opening it clears nothing: its badge is the total of the sections still unread.
+    if (name !== "overview") {
+        ackNotices("class:" + openClass.id + ":" + name);
+    }
 
     document.querySelectorAll(".cw-menu [data-tab]").forEach(function (button) {
         const on = button.dataset.tab === name;
@@ -189,7 +193,7 @@ function sectionHead(title, text, action) {
                 <h3>${title}</h3>
                 ${text ? `<p class="hint" id="cw-section-note">${text}</p>` : ""}
             </div>
-            ${action || ""}
+            ${action ? `<div class="cw-section-actions">${action}</div>` : ""}
         </div>
     `;
 }

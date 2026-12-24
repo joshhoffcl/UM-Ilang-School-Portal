@@ -90,6 +90,11 @@
         <symbol id="i-prev" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
         <symbol id="i-next" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
         <symbol id="i-dots-v" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+        <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></symbol>
+        <symbol id="i-clip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"/></symbol>
+        <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+        <symbol id="i-sheet" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><path d="M3 9h18M3 15h18M9 9v12M15 9v12"/></symbol>
     </svg>
 
     <!-- Light/dark mode button (src/shared/ui/theme.js). -->
@@ -191,7 +196,7 @@
                 <button data-page="calendar" onclick="showPage('calendar')"><svg class="ico"><use href="#i-calendar"/></svg>Event Calendar</button>
 
                 <p class="nav-group">Classes</p>
-                <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg><span class="nav-label">Classes</span></button>
+                <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg>Class Management</button>
                 <button data-page="my-schedule" onclick="showPage('my-schedule')"><svg class="ico"><use href="#i-cal-clock"/></svg>My Schedule</button>
                 <button data-page="students" data-role="teacher" data-perm="students.manage" onclick="showPage('students')"><svg class="ico"><use href="#i-users"/></svg>Student Accounts</button>
                 <button data-page="schedules" data-role="teacher" onclick="showPage('schedules')"><svg class="ico"><use href="#i-clock"/></svg>Class Schedules</button>
@@ -264,7 +269,7 @@
         <!-- Bottom tab bar on small screens; More opens the full menu. -->
         <nav class="tabbar" aria-label="Quick">
             <button data-page="dashboard" onclick="showPage('dashboard')"><svg class="ico"><use href="#i-home"/></svg><span>Home</span></button>
-            <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg><span>Classes</span></button>
+            <button data-page="classes" data-perm="classes.access" onclick="showPage('classes')"><svg class="ico"><use href="#i-book"/></svg><span>Class Management</span></button>
             <button data-page="map" onclick="showPage('map')"><svg class="ico"><use href="#i-map"/></svg><span>Map</span></button>
             <button type="button" id="tab-more"><svg class="ico"><use href="#i-more"/></svg><span>More</span></button>
         </nav>
@@ -288,9 +293,12 @@
     <script src="src/shared/ui/activity-table.js"></script>
     <!-- Connection and shared services -->
     <script src="src/config/supabase.js"></script>
+    <script src="src/config/google.js"></script>
     <script src="src/shared/services/people.js"></script>
     <script src="src/shared/services/photos.js"></script>
+    <script src="src/shared/services/post-files.js"></script>
     <script src="src/shared/services/pdf.js"></script>
+    <script src="src/shared/services/export.js"></script>
     <!-- Page switching, sign-in and dashboard -->
     <!-- Pages drawn with shadcn/ui. Built from the ui folder: npm run build. -->
     <script src="assets/ui/ui.js"></script>
@@ -307,6 +315,7 @@
     <!-- Schedules and rooms -->
     <script src="src/features/schedules/rooms.js"></script>
     <script src="src/features/schedules/exams.js"></script>
+    <script src="src/features/schedules/schedule-categories.js"></script>
     <script src="src/features/schedules/class-schedules.js"></script>
     <!-- Classes, subjects, assignments, attendance and co-teachers -->
     <script src="src/features/classes/class-state.js"></script>
@@ -338,6 +347,7 @@
     <script src="src/features/reports/report-cases.js"></script>
     <script src="src/features/campus-map/campus-map.js"></script>
     <script src="src/features/campus-map/campus-map-3d.js"></script>
+    <script src="src/features/announcements/school-banner.js"></script>
     <script src="src/features/announcements/announcements.js"></script>
     <script src="src/features/announcements/post-dialog.js"></script>
     <script src="src/features/tutoring/tutoring.js"></script>
@@ -353,6 +363,7 @@
     <script src="src/features/teachers/teacher-accounts.js"></script>
     <script src="src/features/admin/activity-logs.js"></script>
     <script src="src/features/study/study-data.js"></script>
+    <script src="src/features/study/study-folders.js"></script>
     <script src="src/features/study/study-home.js"></script>
     <script src="src/features/study/study-sets.js"></script>
     <script src="src/features/study/study-review.js"></script>

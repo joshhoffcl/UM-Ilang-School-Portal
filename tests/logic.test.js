@@ -6,7 +6,8 @@ const L = require("../src/shared/utils/logic.js");
 test("assignment status", function () {
     const task = { due_date: "2026-12-10", due_time: "17:00:00" };
     assert.equal(L.assignmentStatus(task, null, "2026-12-09T08:00"), "not-started");
-    assert.equal(L.assignmentStatus(task, { completed_at: null }, "2026-12-09T08:00"), "in-progress");
+    // Work once "started" by hand has no completed_at: it was never submitted.
+    assert.equal(L.assignmentStatus(task, { completed_at: null }, "2026-12-09T08:00"), "not-started");
     assert.equal(L.assignmentStatus(task, { completed_at: "2026-12-09T09:00Z" }, "2026-12-09T08:00"), "submitted");
     assert.equal(L.assignmentStatus(task, null, "2026-12-10T17:01"), "overdue");
     assert.equal(L.assignmentStatus(task, { completed_at: null }, "2026-12-11T00:00"), "overdue");
@@ -17,7 +18,7 @@ test("assignment status", function () {
     assert.equal(L.assignmentStatus({ due_date: "2026-12-10" }, null, "2026-12-10T23:59"), "not-started");
     // No due date never goes overdue.
     assert.equal(L.assignmentStatus({ due_date: null }, null, "2099-01-01T00:00"), "not-started");
-    assert.deepEqual(L.TASK_STATUSES.map(function (s) { return s.key; }), ["not-started", "in-progress", "submitted", "overdue"]);
+    assert.deepEqual(L.TASK_STATUSES.map(function (s) { return s.key; }), ["not-started", "submitted", "overdue"]);
 });
 
 test("usernames and sign-in identifier", function () {
@@ -38,8 +39,8 @@ test("current class uses the real interval", function () {
 
 test("permission defaults match the database", function () {
     const sql = require("node:fs").readFileSync(require("node:path").join(__dirname,
-        "../supabase/migrations/20261220000000_portal_revision.sql"), "utf8");
-    const body = sql.slice(sql.indexOf("function public.perm_default"), sql.indexOf("function public.perm_for"));
+        "../supabase/migrations/20261225000000_comprehensive_revision.sql"), "utf8");
+    const body = sql.slice(sql.indexOf("function public.perm_default"), sql.indexOf("function public.admin_update_user"));
     const keysOf = function (role) {
         const block = body.slice(body.indexOf("'" + role + "' then"));
         return block.slice(block.indexOf("array["), block.indexOf("])")).match(/'[a-z_.]+'/g).map(function (k) { return k.slice(1, -1); }).sort();
@@ -67,7 +68,45 @@ test("posting is off for students unless the administrator allows it", function 
     ["announcements.post", "announcements.school", "schedule_changes.post", "lost_found.review"].forEach(function (key) {
         assert.equal(L.hasPermission({ role: "student", permissions: {} }, key), false, key);
     });
-    assert.equal(L.hasPermission({ role: "teacher", permissions: {} }, "lost_found.review"), false);
+    ["lost_found.review", "reports.review", "tutoring.review"].forEach(function (key) {
+        assert.equal(L.hasPermission({ role: "teacher", permissions: {} }, key), false, key);
+    });
+});
+
+test("each notice counts only toward its own badges", function () {
+    assert.deepEqual(L.noticeKeys({ type: "assignment", link_page: "classes", class_id: "c1", ref_id: "a1", dedupe_key: "assignment:x" }),
+        ["page:classes", "class:c1", "class:c1:assignments"]);
+    // A class announcement shows on the Announcements page and in the class.
+    assert.deepEqual(L.noticeKeys({ type: "announcement", link_page: "announcements", class_id: "c1", ref_id: "a1", dedupe_key: "announcement:x" }),
+        ["page:announcements", "class:c1", "page:classes", "class:c1:announcements"]);
+    assert.deepEqual(L.noticeKeys({ type: "announcement", link_page: "announcements", class_id: null }), ["page:announcements"]);
+    assert.deepEqual(L.noticeKeys({ type: "event", link_page: "calendar", ref_id: "e1", dedupe_key: "event:e1" }), ["page:calendar", "event:e1"]);
+    assert.deepEqual(L.noticeKeys({ type: "study", link_page: "study", ref_id: "s1", dedupe_key: "study-share:s1" }), ["page:study", "study:shared", "study:s1"]);
+    // The three Lost and Found sections, and the tutoring ones, never mix.
+    [["lf:1", "lf:posted"], ["lf-status:1:approved", "lf:mine"], ["lf-review:1", "lf:pending"]].forEach(function (c) {
+        assert.deepEqual(L.noticeKeys({ type: "lost_found", link_page: "lost-and-found", ref_id: "1", dedupe_key: c[0] }), ["page:lost-and-found", c[1]]);
+    });
+    [["tutor:1", "tutor:available"], ["tutor-status:1", "tutor:mine"], ["tutor-review:1", "tutor:pending"]].forEach(function (c) {
+        assert.deepEqual(L.noticeKeys({ type: "tutoring", link_page: "tutoring", ref_id: "1", dedupe_key: c[0] }), ["page:tutoring", c[1]]);
+    });
+    assert.deepEqual(L.noticeKeys({ type: "system", dedupe_key: "broadcast:1" }), []);
+});
+
+test("which classes a suspension covers", function () {
+    const row = { id: "s1", section: "Rizal" };
+    assert.ok(L.suspensionCovers({ audience: "all" }, row, "JHS"));
+    assert.ok(L.suspensionCovers({ audience: "JHS" }, row, "JHS"));
+    assert.ok(!L.suspensionCovers({ audience: "SHS" }, row, "JHS"));
+    assert.ok(!L.suspensionCovers({ audience: "JHS" }, row, undefined));
+    assert.ok(L.suspensionCovers({ section: "Rizal", audience: "all" }, row, "JHS"));
+    assert.ok(!L.suspensionCovers({ section: "Mabini", audience: "all" }, row, "JHS"));
+    assert.ok(!L.suspensionCovers({ schedule_id: "s2", audience: "all" }, row, "JHS"));
+});
+
+test("quiz question range stays within the set", function () {
+    assert.deepEqual(L.questionRange(1, 10, 10), { from: 1, to: 10 });
+    assert.deepEqual(L.questionRange(4, 4, 10), { from: 4, to: 4 });
+    [[0, 5], [1, 11], [1.5, 3], [NaN, 3], [5, 4]].forEach(function (r) { assert.ok(L.questionRange(r[0], r[1], 10).error, r.join()); });
 });
 
 test("new posts and report date ranges", function () {

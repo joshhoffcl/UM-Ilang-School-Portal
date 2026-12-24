@@ -1631,7 +1631,6 @@ main form.grid-form label:has(textarea) { grid-column: 1 / -1; }
 
 @media (max-width: 1080px) {
     .dash-col { display: contents; }
-    .class-week-panel { order: 1; }
 }
 .class-page-panel form.grid-form { max-width: none; margin: 10px 0 4px; padding: 0; background: none; border: 0; box-shadow: none; }
 .class-page-panel .room-grid { margin-top: 10px; }
@@ -1677,8 +1676,10 @@ main form.grid-form label:has(textarea) { grid-column: 1 / -1; }
 }
 .schedule-item .schedule-pill { align-self: center; margin-top: 0; }
 .schedule-pill.now { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-#week-classes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 14px; align-items: start; }
+#week-classes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 0 14px; align-items: start; }
 #week-classes > .empty { grid-column: 1 / -1; }
+#week-classes .schedule-item { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+#week-classes .schedule-item > div { flex: 1 1 100%; min-width: 0; }
 .schedule-day { margin-top: 12px; }
 .schedule-day h5 { margin: 0; font-size: var(--text-sm); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 .schedule-day.today h5 { color: var(--text); }
@@ -2066,6 +2067,24 @@ main .study-share button { flex: none; min-height: 44px; }
     .study-share { flex-wrap: wrap; }
     main .study-share button { width: 100%; }
 }
+/* Long lists of people, sections or sets to tick. */
+.pick-list { max-height: 240px; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow-y: auto; }
+.pick-list label[hidden] { display: none !important; }
+.folder-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.folder-fields input[type="color"] { width: 64px; height: var(--control-h, 36px); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+main button.folder-card { display: grid; justify-items: start; align-content: start; gap: 4px; width: 100%; height: 100%; min-height: 116px; padding: 16px; border: 1px solid var(--line); border-top: 5px solid var(--folder); background: var(--surface); color: var(--text); text-align: left; white-space: normal; }
+main button.folder-card:hover { border-color: var(--folder); background: color-mix(in srgb, var(--folder) 7%, var(--surface)); }
+.folder-card .ico, .folder-title .ico { width: 26px; height: 26px; color: var(--folder); fill: color-mix(in srgb, var(--folder) 25%, transparent); }
+.folder-card strong { overflow-wrap: anywhere; }
+.folder-card span { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+.folder-title { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.study-list-head:has(.folder-title) { flex-wrap: wrap; }
+#study-folder-pick label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
+#study-folder-pick select { width: auto; max-width: 200px; }
+.quiz-range { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.quiz-range legend { padding: 0; font-size: var(--text-sm); font-weight: 600; }
+.quiz-range > div { display: grid; grid-template-columns: repeat(2, minmax(0, 140px)); gap: 12px; }
 .study-group { margin: 0 0 14px; font-size: var(--text-lg); }
 .stack-grid + .study-group { margin-top: 48px; }
 
@@ -2548,7 +2567,11 @@ main .officer-controls input[type="text"] { flex: 1 1 180px; min-width: 0; heigh
 .cw-ann-icon .ico { width: 17px; height: 17px; }
 .cw-ann .badge { margin-top: 8px; }
 .cw-ann p { margin-top: 8px; font-size: var(--text-sm); white-space: pre-line; word-break: break-word; }
-main .cw-ann button.icon-btn { width: 32px; height: 32px; padding: 0; margin: -4px -6px 0 0; }
+/* Edit and delete go under a long title; a lone delete button stays beside it. */
+.cw-ann-top:has(.ghost) { flex-wrap: wrap; }
+.cw-ann-top:has(.ghost) > div { flex-basis: calc(100% - 42px); }
+.cw-ann-top .ghost { margin-left: auto; }
+main .cw-ann button.icon-btn { width: 32px; height: 32px; padding: 0; margin: 0 -6px 0 0; }
 
 @media (max-width: 1280px) {
     .cw-layout { grid-template-columns: 200px minmax(0, 1fr); }
@@ -2936,6 +2959,8 @@ main form.grid-form:not(#event-form) > button[type="submit"] { flex: 0 0 auto; m
 .settings-card form > * { flex: 1 1 240px; min-width: 0; }
 .settings-card form::after { content: ""; flex-basis: 100%; order: 1; }
 .settings-card form > button { flex: 0 0 auto; order: 2; }
+.settings-card form.is-stacked { display: grid; justify-content: stretch; max-width: 420px; }
+.settings-card form.is-stacked::after { display: none; }
 
 /* ==========================================================================
    Additions (Dec 2026): notifications, dialogs, assignment status, reports,
@@ -3092,6 +3117,15 @@ main form.app-dialog-form { display: grid; gap: 14px; max-width: none; margin: 0
 
 /* ---- My Schedule ---- */
 .page-head + .panel { margin-top: var(--space-4); }
+/* Equal boxes in pairs, the calendar at the top right; a long one scrolls inside, so both sides stay level. */
+.ms-grid { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.ms-grid > .panel { min-width: 0; margin: 0; }
+@media (min-width: 1001px) {
+    .ms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ms-grid > .panel:not(.ms-wide) { height: 330px; overflow-y: auto; scrollbar-width: thin; }
+    .ms-grid > .panel:nth-child(-n+2) { height: 540px; }
+    .ms-wide { grid-column: 1 / -1; }
+}
 .ms-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .ms-bar h3 { flex: 1 1 220px; margin: 0; font: 600 var(--text-lg) var(--head); }
 .ms-nav { display: flex; align-items: center; gap: 6px; }
@@ -3193,10 +3227,11 @@ main .um-popover button:hover, main .um-popover button:focus-visible { backgroun
 .gl-check { display: flex; align-items: flex-start; gap: 12px; font-weight: 400; cursor: pointer; }
 .gl-check input { width: 20px; height: 20px; margin-top: 3px; flex: none; accent-color: var(--primary); }
 .gl-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.gl-accept .btn-primary { justify-self: start; width: auto; min-width: 200px; margin: 0; padding: 0 24px; }
+/* The border is there in both states, so ticking the box moves nothing. */
+.gl-accept .btn-primary { justify-self: start; width: auto; min-width: 200px; margin: 0; padding: 0 24px; border: 1px solid transparent; }
 .gl-foot { display: grid; gap: 2px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-sm); }
 .gl-foot strong { color: var(--text); }
-.gl-accept .btn-primary:disabled { background: var(--surface); border: 1px solid var(--line); color: var(--muted); cursor: not-allowed; }
+.gl-accept .btn-primary:disabled { background: var(--surface); border-color: var(--line); color: var(--muted); cursor: not-allowed; }
 .gl-accept :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -3272,8 +3307,7 @@ main button.export-btn:disabled .export-btn-icon { background: var(--surface-2);
 @media (min-width: 1101px) and (max-width: 1280px) {
     .cw .cw-layout { grid-template-columns: 170px minmax(0, 1fr) 270px; gap: var(--space-3); }
     .cw .cw-side { grid-column: auto; padding: 14px; }
-    .cw .cw-side .panel-head, .cw .cw-ann-top { flex-wrap: wrap; }
-    .cw .cw-ann-top > div { flex: 1 1 130px; }
+    .cw .cw-side .panel-head { flex-wrap: wrap; }
 }
 
 /* Announcements feed. */
@@ -3288,7 +3322,6 @@ main button.feed-open {
 }
 main button.feed-open:hover { background: none; color: var(--primary); text-decoration: underline; filter: none; }
 .feed-meta { margin: 2px 0 0; font-size: var(--text-sm); }
-.feed-preview { margin-top: 6px; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .feed-full { margin-top: var(--space-3); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
 .feed-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-2); }
 main .feed-actions button { height: 32px; padding: 0 12px; font-size: var(--text-sm); }
@@ -3296,11 +3329,61 @@ main .feed-actions button { height: 32px; padding: 0 12px; font-size: var(--text
 .feed-item[data-kind="assignment"] .feed-kind { --kind: var(--sky); }
 .feed-item[data-kind="change"] .feed-kind { --kind: var(--warn); }
 .feed-kind { text-transform: none; border-color: color-mix(in srgb, var(--kind) 35%, var(--line)); background: color-mix(in srgb, var(--kind) 10%, var(--surface)); }
+.feed-pin { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); font: 700 var(--text-xs) var(--sans); }
+.feed-pin .ico { width: 15px; height: 15px; }
+.feed-item.is-pinned { padding-inline: 12px; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 4%, transparent); }
 .badge-new {
     display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
     background: color-mix(in srgb, var(--sky) 88%, var(--text)); color: var(--surface);
     font: 700 var(--text-xs) var(--sans); white-space: nowrap;
 }
+
+/* A post's caption, images and files. */
+.caption { margin: var(--space-2) 0 0; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.caption.is-clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+main button.btn-link, main button.btn-link:hover { background: none; box-shadow: none; filter: none; }
+main button.caption-more { min-height: 32px; height: auto; margin: 0; color: var(--primary); }
+.post-images { display: grid; gap: 6px; margin-top: var(--space-3); }
+.post-images.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main button.post-image { display: block; width: 100%; height: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; cursor: zoom-in; }
+.post-image img { display: block; width: 100%; min-height: 120px; max-height: 440px; object-fit: contain; }
+.is-grid .post-image img { height: 200px; object-fit: cover; }
+.is-grid .post-image:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.post-image.is-missing::after { content: "This image could not be loaded"; display: block; padding: 0 12px 16px; color: var(--muted); font-size: var(--text-sm); }
+.post-image.is-missing img { min-height: 0; height: 16px; }
+.file-list { display: grid; gap: 6px; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.file-list:empty { display: none; }
+.file-list :is(a, li:has(> button)) { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); text-decoration: none; }
+.file-list a[href]:hover { border-color: var(--primary); }
+.file-list a.is-missing { color: var(--muted); }
+.file-list a.is-missing small::after { content: " · not available"; }
+.file-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.file-list small { flex: none; color: var(--muted); }
+.file-list .ico { flex: none; width: 18px; height: 18px; }
+/* A photo opened over the page at its full size, as far as the screen allows. */
+.app-dialog.is-photo { width: fit-content; max-width: calc(100vw - 24px); }
+.photo-full { display: block; max-width: 100%; max-height: calc(100dvh - 160px); margin: auto; border-radius: var(--radius-sm); }
+
+/* School photos above the announcements: they cross-fade in place, so nothing on the page moves. */
+.school-banner { position: relative; aspect-ratio: 1600 / 500; max-height: 260px; width: 100%; margin-bottom: var(--space-4); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.school-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s var(--ease); }
+.school-banner img.active { opacity: 1; }
+.banner-controls { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; padding: 0 4px; border-radius: 999px; background: rgba(0, 0, 0, .6); }
+main button.banner-dot, main button.banner-dot:hover { width: 26px; height: 32px; min-height: 0; padding: 0; background: none; filter: none; }
+.banner-dot::before { content: ""; width: 9px; height: 9px; border: 1.5px solid #fff; border-radius: 50%; }
+.banner-dot[aria-pressed="true"]::before { background: #fff; }
+main button.banner-play, main button.banner-play:hover { height: 32px; min-height: 0; padding: 0 10px; background: none; color: #fff; font-size: var(--text-xs); filter: none; }
+.school-banner button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+@media (max-width: 760px) { .school-banner { aspect-ratio: 16 / 7; } }
+@media (prefers-reduced-motion: reduce) { .school-banner img { transition: none; } }
+/* On the Announcements page the banner takes room, so the two panes keep a useful height and the page scrolls. */
+@media (min-width: 1101px) { main:has(> .school-banner) { height: auto; min-height: 0; } main:has(> .school-banner) > .split { flex: none; height: calc(100dvh - 130px); min-height: 460px; } }
+/* Accounts that cannot post: a short list on the left and the full feed on the right; one full feed on small screens. */
+@media (min-width: 1101px) {
+    .split-60:has(> .feed-wall) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .feed-brief :is(.caption, .caption-more, .post-images, .file-list) { display: none; }
+}
+@media (max-width: 1100px) { .feed-wall { display: none; } }
 
 /* Posting options and the Make a post dialog. */
 main button.post-main { width: 100%; height: auto; min-height: 46px; margin-top: var(--space-3); padding: 8px 16px; white-space: normal; }
@@ -3320,7 +3403,6 @@ main button.post-option { width: 100%; height: auto; min-height: 56px; padding: 
 
 /* Assignment cards. The colour repeats the status word on the card, so it is never the only signal. */
 [data-status="not-started"] { --tone: var(--sky); }
-[data-status="in-progress"] { --tone: var(--warn); }
 [data-status="submitted"] { --tone: var(--good); }
 [data-status="overdue"] { --tone: var(--alert); }
 .task-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: var(--space-3); margin: 10px 0 0; padding: 0; list-style: none; }
@@ -3345,7 +3427,7 @@ main button.task-card:hover { background: color-mix(in srgb, var(--tone, var(--m
 .split-cal .panel-head select { width: auto; }
 .split-cal .legend { align-self: flex-start; margin-top: var(--space-2); }
 .cal-cell { position: relative; }
-.cal-more { position: absolute; top: 6px; right: 6px; color: var(--muted); font-size: var(--text-xs); }
+.cal-more { position: absolute; top: 6px; right: 26px; color: var(--muted); font-size: var(--text-xs); }
 @media (min-width: 1101px) {
     .cal-fit { flex: 1; min-height: 0; }
     .cal-fit .cal-grid { height: 100%; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); padding: 0; border: 0; }
@@ -3430,6 +3512,11 @@ main button.cork-paper.tone-3 { background: #d6e8ff; }
     background: var(--alert); color: #fff; font: 700 11px/1 var(--sans); font-variant-numeric: tabular-nums;
 }
 .nav-badge[hidden] { display: none; }
+/* The same count on tabs, headings, cards and list rows sits beside its text. */
+:is(.tab, h3, h4, .event-item, .stack-head) .nav-badge { margin-left: 6px; }
+.class-card-band .nav-badge { margin: 7px 0 0 auto; }
+.cal-cell .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+.cal-cell:has(.nav-badge:not([hidden])) { border-color: var(--alert); }
 .tabbar .nav-badge { position: absolute; top: 2px; right: 50%; margin: 0 -22px 0 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
 .tabbar button { position: relative; }
 
@@ -3457,6 +3544,7 @@ table.log-table { width: 100%; border-collapse: collapse; font-size: var(--text-
 table.log-table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); text-align: left; font-weight: 700; }
 table.log-table th, table.log-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 table.log-table td:nth-child(3) { overflow-wrap: anywhere; min-width: 220px; }
+.cw table.log-table td:nth-child(3) { min-width: 110px; }
 .log-role { display: block; font-size: var(--text-xs); }
 .log-status[data-status="success"], .log-status[data-status="approved"], .log-status[data-status="resolved"] { background: color-mix(in srgb, var(--good) 16%, var(--surface)); color: var(--good); }
 .log-status[data-status="failed"], .log-status[data-status="rejected"], .log-status[data-status="denied"] { background: color-mix(in srgb, var(--alert) 14%, var(--surface)); color: var(--alert); }
@@ -3487,7 +3575,6 @@ table.log-table td:nth-child(3) { overflow-wrap: anywhere; min-width: 220px; }
 .sched-teacher h4 { margin: 0; font: 700 var(--text-md) var(--sans); }
 @media (min-width: 761px) { #schedule-list :is(th, td) { padding: 8px 10px; font-size: var(--text-sm); } }
 .sched-time { white-space: nowrap; }
-main select#sched-teacher-filter { width: auto; max-width: 55%; }
 
 /* Calendar: each day opens its events. */
 /* Undo the general button look; size, padding and gaps come from the .cal-cell rules above. */
@@ -3495,12 +3582,11 @@ main button.cal-cell { align-items: stretch; justify-content: flex-start; height
 main button.cal-cell:hover { background: var(--surface-2); filter: none; }
 main button.cal-cell.today { border-color: var(--primary); }
 main button.cal-cell:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 1px; }
-.day-events { display: grid; gap: var(--space-4); }
-.day-event { padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
-.day-event:last-child { border-bottom: 0; padding-bottom: 0; }
-.day-event header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.day-event h4 { margin: 0; font-size: var(--text-lg); }
-.day-event .ws-facts { margin-top: var(--space-3); }
+
+.event-picks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+main .event-picks button { width: 100%; height: auto; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 8px 12px; text-align: left; white-space: normal; }
+.event-picks button > span:nth-child(2) { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.event-picks small { color: var(--muted); font-weight: 400; }
 
 /* Tabs with counts (Tutoring, Lost and Found). */
 .tab-count { margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -3518,29 +3604,41 @@ main .split-pane form.grid-form .check input { width: auto; flex: none; }
 
 /* Lost and Found: square-photo cards, left to right. */
 .lf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
-main button.lf-card { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; width: 100%; height: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); text-align: left; overflow: hidden; }
-main button.lf-card:hover { background: var(--surface); border-color: var(--primary); box-shadow: var(--shadow); filter: none; }
-.lf-photo { display: grid; place-items: center; aspect-ratio: 1 / 1; background: var(--surface-2); color: var(--muted); }
-.lf-photo img { width: 100%; height: 100%; object-fit: cover; }
+.lf-card { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; }
+.lf-card:hover { border-color: var(--primary); }
+/* Every photo area is the same square, with or without a photo. */
+.lf-photo, main button.lf-photo { display: grid; place-items: center; width: 100%; height: auto; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 0; background: color-mix(in srgb, var(--muted) 18%, var(--surface-2)); color: var(--muted); overflow: hidden; }
+main button:is(.lf-photo, .lf-detail-photo) { cursor: zoom-in; }
+.lf-photo img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 .lf-photo .ico { width: 32px; height: 32px; }
-.lf-card-body { display: grid; gap: 4px; padding: 8px 10px 10px; font-weight: 400; }
+main button.lf-card-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: 4px; width: 100%; height: auto; min-height: 104px; padding: 8px 10px 10px; border: 0; border-radius: 0; background: none; color: var(--text); font-weight: 400; text-align: left; white-space: normal; }
+main button.lf-card-body:hover { background: color-mix(in srgb, var(--muted) 10%, transparent); filter: none; }
 .lf-card-body strong { font-size: var(--text-md); overflow-wrap: anywhere; }
 .lf-card-body .hint { font-size: var(--text-xs); line-height: 1.3; }
 .lf-card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .lf-detail { display: grid; gap: var(--space-4); }
+main button.lf-detail-photo { display: block; width: 100%; height: auto; padding: 0; border: 0; background: none; }
 .lf-detail-photo img { display: block; width: 100%; max-height: 360px; object-fit: contain; border-radius: var(--radius-sm); background: var(--surface-2); }
 @media (min-width: 700px) {
     .lf-detail:has(.lf-detail-photo) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
 
-/* Campus map on top, fully visible; Room Availability directly below. */
-.map-layout.map-stack { grid-template-columns: minmax(0, 1fr); }
-.map-avail { margin: 0; }
+/* Campus Map: the map with Room Schedule beside it, Room Availability across the full width below. */
+.map-page > .panel { margin: 0; }
+.map-page > .map-avail { grid-column: 1 / -1; }
 .map-avail h3 { margin: 0 0 var(--space-3); }
-.map-avail-body { display: grid; gap: var(--space-4); margin-top: var(--space-3); }
-.map-avail .map-panel { margin-top: 0; }
-@media (min-width: 900px) {
-    .map-avail-body { grid-template-columns: minmax(280px, 1fr) minmax(0, 2fr); align-items: start; }
+.map-avail h4.sub { margin-top: var(--space-4); }
+main .panel.map-room { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.map-room #map-panel { flex: 1; min-height: 0; padding: var(--space-4); overflow-y: auto; }
+.sched-banner { position: relative; flex: none; display: grid; align-items: end; min-height: 150px; color: #fff; overflow: hidden; }
+.sched-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.sched-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--side-top) 35%, transparent), var(--side-bottom)); }
+.sched-banner > div { position: relative; z-index: 1; display: grid; gap: 2px; padding: var(--space-4); font-size: var(--text-sm); }
+.sched-banner h3 { margin: 0; color: inherit; }
+@media (min-width: 1100px) {
+    .map-layout.map-page { grid-template-columns: minmax(0, 1fr) 360px; align-items: stretch; }
+    /* The map sets the height; a long schedule scrolls beside it. */
+    .map-room { height: 0; min-height: 100%; }
 }
 
 /* A button's icon keeps its size beside long text, and stacked panels keep a gap. */
@@ -3631,11 +3729,6 @@ button .ico { flex: none; }
     .teacher-list li:has(.class-open) > div { flex-basis: calc(100% - 46px); }
     .teacher-list li > .icon-btn { margin-left: auto; }
     .teacher-list li > .icon-btn + .class-open { margin-left: 0; }
-    /* Edit and delete go under a long title; a lone delete button stays beside it. */
-    .cw-ann-top:has(.ghost) { flex-wrap: wrap; }
-    .cw-ann-top:has(.ghost) > div { flex-basis: calc(100% - 42px); }
-    .cw-ann-top .ghost { margin-left: auto; }
-    main .cw-ann button.icon-btn { margin-block: 0; }
     main .officer-controls input[type="text"] { flex-basis: 100%; }
     .officer-controls button { flex: 1; margin: 0; }
 }
@@ -3648,3 +3741,27 @@ button .ico { flex: none; }
     .app-dialog-close { flex: none; }
     .app-dialog-actions > button, .confirm-actions > button { flex: 1 1 auto; min-height: 44px; }
 }
+
+/* Class Management: actions beside a section's title, and the saved attendance sheets. */
+.cw-section-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+main button.saved-sheets { border-color: var(--good); color: var(--good); }
+main button.saved-sheets:hover { background: color-mix(in srgb, var(--good) 10%, var(--surface)); border-color: var(--good); color: var(--good); }
+main button.mark-read { height: auto; min-height: 32px; margin: 0; }
+/* Only useful while its heading still counts something new. */
+.panel-head:not(:has(.nav-badge:not([hidden]))) .mark-read { display: none; }
+
+/* Schedule categories and the filters above the schedule list. */
+.category-list { display: grid; gap: 8px; margin: var(--space-3) 0; padding: 0; list-style: none; }
+.category-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+main .category-list input { flex: 1 1 220px; min-width: 0; }
+.category-list .badge { flex: 0 1 auto; }
+main form.category-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; max-width: none; margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.category-add label { flex: 1 1 220px; display: grid; gap: 6px; font-size: var(--text-sm); font-weight: 600; }
+.panel-head:has(.panel-filters) { flex-wrap: wrap; }
+.panel-filters { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 8px; min-width: 0; }
+main .panel-filters select { width: auto; min-width: 0; flex: 1 1 150px; }
+#schedule-list :is(th, td) { padding-inline: 8px; }
+
+/* A temporary password, hidden until its eye button is pressed. */
+.secret { display: inline-flex; align-items: center; gap: 4px; }
+.secret code { min-width: 11ch; }

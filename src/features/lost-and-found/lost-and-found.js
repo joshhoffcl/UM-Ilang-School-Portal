@@ -7,10 +7,13 @@ function lfModerator() {
     return currentRole === "teacher" && hasPermission(currentProfile, "lost_found.review");
 }
 
-// Signed photo links for the items on screen, by storage path; the loaded items; the open tab.
+// Signed photo links for the items on screen, by storage path; the loaded items; the open tab, and the tab a
+// notification wants opened; the items that were new to this user when their tab was opened.
 let lfUrls = {};
 let lfItems = null;
 let lfTab = "posted";
+let pendingLfTab = "";
+let lfNew = new Set();
 
 // 60/40: on the left, Posted items as square-photo cards (left to right, scrolling on their own) with
 // My submissions and, for reviewers, Pending approval as tabs beside it; on the right, the report form.
@@ -18,9 +21,11 @@ async function renderLostFound() {
     const content = document.getElementById("main-content");
     const reviewer = lfModerator();
     const canPost = hasPermission(currentProfile, "lost_found.post");
-    lfTab = "posted";
     lfItems = null;
-    const tabs = [["posted", "Posted items"], ["mine", "My submissions"]].concat(reviewer ? [["pending", "Pending approval"]] : []);
+    lfNew = new Set();
+    const tabs = [["posted", "Posted Items"], ["mine", "My Submissions"]].concat(reviewer ? [["pending", "Pending Approval"]] : []);
+    lfTab = tabs.some(function (t) { return t[0] === pendingLfTab; }) ? pendingLfTab : "posted";
+    pendingLfTab = "";
 
     content.innerHTML = `
         <h2>Lost and Found</h2>
@@ -32,7 +37,7 @@ async function renderLostFound() {
             <section class="panel split-pane" aria-label="Items">
                 <div class="tabs" role="group" aria-label="Show">
                     ${tabs.map(function (t) {
-                        return `<button type="button" class="tab${t[0] === lfTab ? " active" : ""}" data-lf-tab="${t[0]}" aria-pressed="${t[0] === lfTab}">${t[1]}<span class="tab-count" id="lf-n-${t[0]}"></span></button>`;
+                        return `<button type="button" class="tab${t[0] === lfTab ? " active" : ""}" data-lf-tab="${t[0]}" aria-pressed="${t[0] === lfTab}">${t[1]}<span class="tab-count" id="lf-n-${t[0]}"></span>${noticeBadge("lf:" + t[0])}</button>`;
                     }).join("")}
                 </div>
                 <div id="lf-list" class="split-scroll" aria-busy="true">${classSkeleton("rows", 4)}</div>
@@ -152,6 +157,9 @@ function drawLostFound() {
         }
     });
     const rows = groups[lfTab];
+    // This tab's items are on screen now, so its notices count as read. The other tabs keep theirs.
+    unreadNotices("lf:" + lfTab).forEach(function (n) { lfNew.add(n.ref_id); });
+    ackNotices("lf:" + lfTab);
     const empty = {
         posted: ["No items posted yet", "Lost and found items will appear here."],
         mine: ["You have not reported any items", "Items you report appear here with their status."],
@@ -162,14 +170,13 @@ function drawLostFound() {
     list.innerHTML = rows.length ? `<ul class="lf-grid">${rows.map(function (row) {
         const url = lfUrls[row.photo_path];
         const status = row.status === "approved" ? "" : `<span class="badge ${row.status}">${row.status === "returned" ? "Returned" : row.status}</span>`;
-        return `<li>
-            <button type="button" class="lf-card" data-lf-open="${row.id}" aria-label="${safeAttr(row.kind + ": " + row.item)}. Open details.">
-                <span class="lf-photo">${url ? `<img src="${safeAttr(url)}" alt="" loading="lazy">` : `<svg class="ico" aria-hidden="true"><use href="#i-search"/></svg>`}</span>
-                <span class="lf-card-body">
-                    <span class="lf-card-tags"><span class="badge lf-${row.kind.toLowerCase()}">${safe(row.kind)}</span>${status}</span>
-                    <strong>${safe(row.item)}</strong>
-                    <span class="hint">${[row.location, row.event_date ? classNiceDate(row.event_date) : ""].filter(Boolean).map(safe).join(" · ") || "No place or date given"}</span>
-                </span>
+        return `<li class="lf-card">
+            ${url ? `<button type="button" class="lf-photo" data-photo-full aria-label="View the photo of ${safeAttr(row.item)}"><img src="${safeAttr(url)}" alt="${safeAttr(row.item)}" loading="lazy"></button>`
+                : `<span class="lf-photo">${classIcon("image")}</span>`}
+            <button type="button" class="lf-card-body" data-lf-open="${row.id}" aria-label="${safeAttr(row.kind + ": " + row.item)}. Open details.">
+                <span class="lf-card-tags"><span class="badge lf-${row.kind.toLowerCase()}">${safe(row.kind)}</span>${status}${lfNew.has(row.id) ? `<span class="badge-new">New</span>` : ""}</span>
+                <strong>${safe(row.item)}</strong>
+                <span class="hint">${[row.location, row.event_date ? classNiceDate(row.event_date) : ""].filter(Boolean).map(safe).join(" · ") || "No place or date given"}</span>
             </button>
         </li>`;
     }).join("")}</ul>` : classState("empty", lfTab === "pending" ? "check" : "search", empty[0], empty[1], report);
@@ -198,7 +205,7 @@ function openLostFoundItem(id) {
     }
     openAppDialog(row.kind + ": " + row.item, `
         <div class="lf-detail">
-            ${url ? `<a class="lf-detail-photo" href="${safeAttr(url)}" target="_blank" rel="noopener"><img src="${safeAttr(url)}" alt="Photo of ${safeAttr(row.item)}"></a>` : ""}
+            ${url ? `<button type="button" class="lf-detail-photo" data-photo-full aria-label="View the photo at full size"><img src="${safeAttr(url)}" alt="${safeAttr(row.item)}"></button>` : ""}
             <div>
                 ${row.description ? `<p class="feed-full">${safe(row.description)}</p>` : `<p class="hint">No description.</p>`}
                 <dl class="ws-facts">

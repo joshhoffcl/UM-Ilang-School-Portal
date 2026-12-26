@@ -213,3 +213,51 @@ test("the privacy page repeats the agreement word for word", function () {
         assert.ok(page.includes(">" + text + "<"), text);
     });
 });
+
+test("name search: any part, any order, no capitals or accents", function () {
+    ["Juan Dela Cruz", "juan", "ela cr", "cruz juan", "CRUZ, Juan", " ", ""].forEach(function (typed) {
+        assert.ok(L.matchesWords("Juan Dela Cruz", typed), typed);
+    });
+    assert.ok(L.matchesWords("Niña Peña", "pena nina"));
+    assert.ok(L.matchesWords("Pena", "Peña"));
+    ["juana", "juan santos", "cruzz"].forEach(function (typed) { assert.ok(!L.matchesWords("Juan Dela Cruz", typed), typed); });
+    assert.ok(!L.matchesWords(null, "a"));
+});
+
+test("campus places: names as printed, each marker on its own place, and search", function () {
+    global.matchesWords = L.matchesWords;
+    const C = require("../src/features/campus-map/campus-places.js");
+    // Every name on the layout, as printed on the picture (capitals aside).
+    const printed = ["entrance", "PARKING", "GUARD HOUSE", "SAO", "COMPUTER LAB", "BONIFACIO", "TLE LAB", "durian", "SCIENCE LAB", "CR",
+        "INDUSTRIAL BUILDING", "RESTROOM", "LIBRARY", "FACULTY", "Guidance Office", "POD Office", "CANTEEN", "CLINIC", "CHAPEL", "FIELD",
+        "COVERED BENCH", "GYM", "LAWAAN", "DAO", "ACAICIA", "AGUNALDO", "DAISY", "CATTLEYA", "ADELFA", "ATIS"];
+    const lower = function (list) { return list.map(function (name) { return name.toLowerCase(); }).sort(); };
+    assert.deepEqual(lower(C.MAP_PLACES.map(function (p) { return p.label; })), lower(printed));
+    assert.equal(new Set(C.MAP_PLACES.map(function (p) { return p.key; })).size, printed.length);
+    // The portal's room records keep their own names; a changed key would lose a room's schedule.
+    assert.deepEqual(C.MAP_AREAS.map(function (p) { return p.name; }).sort(), ["Acacia", "Adelfa", "Aguinaldo", "Atis", "Bonifacio",
+        "Cattleya", "Daisy", "Dao", "Durian", "Gym", "Industrial", "Lawaan", "Library", "Sci Lab", "TLE Lab"]);
+    C.MAP_AREAS.forEach(function (p) { assert.equal(p.key, p.name.toLowerCase()); });
+
+    C.MAP_PLACES.forEach(function (place) {
+        const box = C.placeBox(place);
+        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= C.MAP_W && box.y + box.h <= C.MAP_H, place.label + " is on the picture");
+        assert.equal(C.placeAt(place.pin[0], place.pin[1], 0, 0), place, place.label + "'s marker is on it");
+    });
+    // A tap: the marker itself, then the building under it, then the nearest marker in reach.
+    assert.equal(C.placeAt(300, 330, 5, 5).label, "Library");
+    assert.equal(C.placeAt(55, 150, 0, 0).label, "Guard House");
+    assert.equal(C.placeAt(100, 225, 0, 0).label, "Parking");
+    assert.equal(C.placeAt(600, 700, 10, 20), null);
+    assert.equal(C.placeAt(1034, 560, 5, 60).label, "Atis");
+
+    const found = function (typed) { return C.findPlaces(typed).map(function (p) { return p.label; }); };
+    assert.deepEqual(found("gym"), ["Gym"]);
+    assert.deepEqual(found("office"), ["Guidance Office", "POD Office"]);
+    // Both spellings, and the names in the school's own list, lead to the same place.
+    [["acacia", "Acaicia"], ["acaicia", "Acaicia"], ["aguinaldo", "Agunaldo"], ["agunaldo", "Agunaldo"], ["parking area", "Parking"],
+        ["sci lab", "Science Lab"]].forEach(function (pair) { assert.deepEqual(found(pair[0]), [pair[1]], pair[0]); });
+    assert.deepEqual(found("Bonifacio T.E. Lab"), ["Bonifacio", "TLE Lab"]);
+    assert.equal(found("").length, printed.length);
+    assert.deepEqual(found("swimming pool"), []);
+});

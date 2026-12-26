@@ -2,11 +2,13 @@
 .env*
 .git
 .vercel
+.github
 supabase
 tests
 *.sql
 # Full-size originals; the site uses the -web copies.
 /assets/originals
+UM campus layout.pdf
 Architecture
 FOLDER-STRUCTURE.md
 # Source of assets/ui; only the built files are needed.

@@ -998,118 +998,31 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
 /* ================================================================== */
 /* Campus map */
 /* ================================================================== */
-/* Colours used by the map drawing, light and dark. */
+/* Colours of the room statuses and of the 3D map, light and dark. */
 :root {
-    --fm-grass: #86c86a;
-    --fm-patch: #9ad57c;
-    --fm-field: #a8dd8a;
-    --fm-field-line: rgba(255, 255, 255, .85);
-    --fm-road: #2f8a57;
-    --fm-road-line: #bfe8a6;
-    --fm-leaf: #2c7a47;
-    --fm-trunk: #6b4a2b;
-    --fm-bush: #4fa565;
     --fm-free: #1f78d1;
     --fm-busy: #e2453c;
     --fm-suspended: #b52b38;
     --fm-closed: #8792a6;
-    --fm-closed-line: #b3bccb;
     --fm-missing: #7b3fa0;
-    --fm-missing-dot: #c79be0;
-    --fm-ink: #3b2a6b;
-    --fm-paper: #ffffff;
-    --fm-balloon: #f38a2e;
-    --fm-balloon-stripe: #f9c74f;
-    --fm-gate: #f39c33;
-    --fm-gate-stripe: #f9d34a;
-    --fm-shadow: rgba(20, 50, 30, .28);
-    /* 3D campus map (campusmap3d.js): daylight */
+    /* 3D campus map (campus-map-3d.js): daylight */
+    --m3d-grass: #86c86a;
+    --m3d-wall: #e9dccb;
     --m3d-sky-light: #ffffff;
     --m3d-sun: #ffffff;
-    --m3d-window: #2c3946;
-    --m3d-window-glow: #000000;
-    --m3d-door: #3a2a24;
-    --m3d-roof-mix: #ffffff;
-    --m3d-label-bg: rgba(255, 255, 255, .92);
-    --m3d-label-ink: #2b1a1d;
 }
 
 :root[data-theme="dark"] {
-    --fm-grass: #1e4a33;
-    --fm-patch: #24573c;
-    --fm-field: #2a6545;
-    --fm-field-line: rgba(220, 240, 225, .45);
-    --fm-road: #10301f;
-    --fm-road-line: #3f7a55;
-    --fm-leaf: #3f9a62;
-    --fm-trunk: #8a6a48;
-    --fm-bush: #2f7a4b;
     --fm-free: #4c9dff;
     --fm-busy: #ff6b61;
     --fm-suspended: #ff9d5c;
     --fm-closed: #5c667a;
-    --fm-closed-line: #7a8498;
     --fm-missing: #9a5cc4;
-    --fm-missing-dot: #d6b3ec;
-    --fm-ink: #3b2a6b;
-    --fm-paper: #f3f1fb;
-    --fm-balloon: #e07b25;
-    --fm-balloon-stripe: #e8b544;
-    --fm-gate: #d9862a;
-    --fm-gate-stripe: #e8c03f;
-    --fm-shadow: rgba(0, 0, 0, .45);
-    /* 3D campus map: night, with moonlight and lit windows */
+    /* 3D campus map: night, with moonlight */
+    --m3d-grass: #1e4a33;
+    --m3d-wall: #b9ad9f;
     --m3d-sky-light: #b4c0d8;
     --m3d-sun: #e8ecff;
-    --m3d-window: #1c2633;
-    --m3d-window-glow: #ffc861;
-    --m3d-door: #2a1e1a;
-    --m3d-roof-mix: #c9cfdb;
-    --m3d-label-bg: rgba(24, 18, 28, .9);
-    --m3d-label-ink: #f3eef5;
-}
-
-/* Map container and the 2D drawing. */
-.map-scroll {
-    margin-top: 14px;
-    overflow-x: auto;
-    background: var(--fm-grass);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-}
-
-.campus-map { display: block; width: 100%; min-width: 680px; height: auto; }
-
-.fm-grass { fill: var(--fm-grass); }
-.fm-patch { fill: var(--fm-patch); }
-.fm-field { fill: var(--fm-field); }
-.fm-field-line { fill: none; stroke: var(--fm-field-line); stroke-width: 2.5; }
-.fm-field-text {
-    fill: var(--fm-paper);
-    font: 700 30px var(--sans);
-    letter-spacing: .35em;
-    text-anchor: middle;
-    dominant-baseline: central;
-    opacity: .9;
-}
-
-.fm-road { fill: none; stroke: var(--fm-road); stroke-width: 15; stroke-linecap: round; stroke-linejoin: round; }
-.fm-road-line { fill: none; stroke: var(--fm-road-line); stroke-width: 2; stroke-dasharray: 10 9; stroke-linecap: round; }
-
-.fm-leaf { fill: var(--fm-leaf); }
-.fm-trunk { fill: var(--fm-trunk); }
-.fm-bush { fill: var(--fm-bush); }
-
-.fm-balloon { animation: fm-float 5s ease-in-out infinite; }
-.fm-balloon-body { fill: var(--fm-balloon); }
-.fm-balloon-stripe { fill: var(--fm-balloon-stripe); }
-.fm-rope { stroke: var(--fm-trunk); stroke-width: 1; }
-.fm-basket { fill: var(--fm-trunk); }
-
-@keyframes fm-float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
 }
 
 @keyframes page-in {
@@ -1179,10 +1092,6 @@ button, a, input, textarea, select, .ico, svg {
     from { opacity: 0; transform: translateX(18px); }
     to   { opacity: 1; transform: translateX(0); }
 }
-@keyframes scale-in {
-    from { opacity: 0; transform: scale(.94); }
-    to   { opacity: 1; transform: scale(1); }
-}
 /* Entrance animations and hover effects across the app. */
 
 aside {
@@ -1215,10 +1124,6 @@ input, textarea, select {
     transition: opacity .25s ease, visibility .25s ease;
 }
 
-.fm-pin {
-    animation: scale-in .3s var(--ease) both;
-}
-
 #theme-toggle .ico {
     transition: transform .4s var(--ease), opacity .25s ease;
 }
@@ -1227,105 +1132,115 @@ input, textarea, select {
 /* ================================================================== */
 /* Campus map details */
 /* ================================================================== */
-/* Buildings, landmarks and status colours in the 2D map. */
-.fm-gate-arch { fill: var(--fm-gate); }
-.fm-gate-stripe { fill: none; stroke: var(--fm-gate-stripe); stroke-width: 3; }
-.fm-entrance { fill: var(--fm-ink); font: 700 14px var(--sans); letter-spacing: .14em; }
-:root[data-theme="dark"] .fm-entrance { fill: var(--fm-paper); }
-.fm-arrow { fill: none; stroke: var(--fm-ink); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-:root[data-theme="dark"] .fm-arrow { stroke: var(--fm-paper); }
+/* The controls sit above the picture, so nothing covers it. */
+#map-wrap { container-type: inline-size; margin-top: var(--space-4); }
+.map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.map-find { position: relative; flex: 1 1 200px; max-width: 360px; }
+.map-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30; max-height: min(340px, 50vh); padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-lift); }
+.map-results .hint { margin: 0; padding: 6px 8px; }
+main .map-results button { justify-content: flex-start; width: 100%; height: auto; min-height: 40px; gap: 10px; padding: 6px 8px; border: 0; border-radius: var(--radius-xs); background: none; color: var(--text); font-weight: 400; line-height: 1.3; text-align: left; white-space: normal; }
+main .map-results button:is(:hover, :focus-visible) { background: var(--surface-2); color: var(--text); }
+.map-results small { display: block; color: var(--muted); font-size: var(--text-xs); }
+.map-tools { display: flex; gap: var(--space-1); margin-left: auto; }
+main .map-tools button[aria-disabled="true"] { opacity: .45; cursor: default; }
+main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
 
-.fm-banner-back { fill: var(--fm-paper); stroke: var(--fm-ink); stroke-width: 2; }
-.fm-banner-front { fill: var(--fm-paper); stroke: var(--fm-ink); stroke-width: 2.5; }
-.fm-banner-text {
-    fill: var(--fm-ink);
-    font: 700 22px var(--sans);
-    letter-spacing: .16em;
-    text-anchor: middle;
-    dominant-baseline: central;
+/* The picture keeps its own shape, 1315 by 736, at the full width of the page. When the details open beside it, it
+   gets narrower but not shorter, so nothing below it moves. */
+.map-stage {
+    position: relative;
+    height: calc(100cqw * 736 / 1315);
+    min-width: 0;
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    scroll-margin-block: 76px var(--space-4);
 }
+#map-box { position: absolute; inset: 0; touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+.map-stage:not([data-state="ready"]) #map-box { visibility: hidden; }
+.is-zoomed #map-box { cursor: grab; touch-action: none; }
+.is-zoomed #map-box:active { cursor: grabbing; }
+.map-stage #map-box.is-over { cursor: pointer; }
+.campus-map { display: block; width: 100%; height: 100%; }
 
-.fm-pin { pointer-events: none; }
-.fm-pin-body { fill: var(--fm-paper); filter: drop-shadow(0 3px 2px var(--fm-shadow)); }
-.fm-pin-tail { fill: var(--fm-paper); }
-.fm-pin-text {
-    fill: var(--fm-ink);
-    font: 800 10px var(--sans);
-    letter-spacing: .03em;
-    text-anchor: middle;
-    dominant-baseline: central;
-}
-.map-area .fm-pin { pointer-events: auto; }
+.map-shade { fill: rgba(10, 14, 20, .42); }
+.map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.map-outline.is-selected { fill: none; stroke: var(--accent-bright); stroke-width: 4; }
 
-.map-area { cursor: pointer; outline: none; }
-.fm-shadow { fill: var(--fm-shadow); }
-.map-area .shape { fill: var(--fm-free); stroke: var(--fm-paper); stroke-width: 2.5; transition: fill .2s, stroke .2s; }
-.fm-roof { fill: rgba(255, 255, 255, .22); pointer-events: none; }
-.map-area.free .shape { fill: var(--fm-free); }
-.map-area.busy .shape { fill: var(--fm-busy); }
-.map-area.suspended .shape { fill: var(--fm-suspended); }
-.map-area.closed .shape { fill: url(#fm-hatch); }
-.map-area.missing .shape { fill: url(#fm-dots); }
-.fm-hatch-base { fill: var(--fm-closed); }
-.fm-hatch-line { fill: var(--fm-closed-line); }
-.fm-dots-base { fill: var(--fm-missing); }
-.fm-dots-dot { fill: var(--fm-missing-dot); }
+/* A marker: a room's status by colour and sign, or white with a dot for a place without one. It lies on the picture,
+   which is the same in light and dark mode, so its colours are too. */
+.map-pin { transform: translate(var(--x), var(--y)) scale(var(--k)); outline: none; }
+.map-key { flex: none; width: 20px; height: 20px; }
+:is(.map-pin, .map-key) { --pin: #fff; --ring: #33282a; --sign: #33282a; }
+:is(.map-pin, .map-key) circle { fill: var(--pin); stroke: var(--ring); stroke-width: 2; }
+:is(.map-pin, .map-key) path { fill: none; stroke: var(--sign); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+:is(.map-pin, .map-key):is(.free, .busy, .suspended, .closed, .missing) { --ring: #fff; --sign: #fff; }
+:is(.map-pin, .map-key):is(.free, .busy, .suspended, .closed, .missing) path { stroke-width: 2.6; }
+:is(.map-pin, .map-key).free { --pin: #1f78d1; }
+:is(.map-pin, .map-key).busy { --pin: #d3362d; }
+:is(.map-pin, .map-key).suspended { --pin: #8f1d2a; }
+:is(.map-pin, .map-key).closed { --pin: #67738a; }
+:is(.map-pin, .map-key).missing { --pin: #7b3fa0; }
+.map-pin.dim { opacity: .25; }
+.map-pin:is(.selected, :focus-visible) circle { stroke: var(--accent-bright); stroke-width: 5; }
 
-.map-area:hover .shape { filter: brightness(1.1); }
-.map-area.selected .shape,
-.map-area:focus-visible .shape { stroke: var(--accent-bright); stroke-width: 5; }
-.map-area.selected .fm-pin-body,
-.map-area.selected .fm-pin-tail { fill: var(--accent-bright); }
-
-.map-label {
-    fill: #fff;
-    font-family: var(--sans);
-    font-weight: 800;
-    letter-spacing: .02em;
-    text-anchor: middle;
-    dominant-baseline: central;
-    stroke: rgba(0, 0, 0, .5);
-    stroke-width: 2;
-    paint-order: stroke;
+/* A place's name, above its marker. */
+.map-tip {
+    position: absolute;
+    z-index: 1;
+    transform: translate(-50%, calc(-100% - 16px));
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    box-shadow: var(--shadow-lift);
+    color: var(--text);
+    font: 600 var(--text-sm)/1.4 var(--sans);
+    white-space: nowrap;
     pointer-events: none;
 }
-.fm-status-text { font-size: 13px; letter-spacing: .08em; }
+.map-tip.is-below { transform: translate(-50%, 16px); }
 
-/* Map legend, controls, details panel and the 3D view. */
-.map-legend {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 10px 20px;
-    margin-top: 12px;
-    padding: 14px 18px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow);
-    font-size: 14px;
-    font-weight: 400;
-    color: var(--text);
+/* While the picture loads, or if it cannot. */
+.map-note { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: var(--space-2); margin: 0; padding: var(--space-4); color: var(--muted); text-align: center; }
+[data-state="loading"] > .map-note.is-loading, [data-state="error"] > .map-note.is-error { display: grid; }
+
+.map-legend { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); }
+.map-legend li { display: flex; align-items: center; gap: 6px; }
+.map-key-selected { flex: none; width: 18px; height: 18px; border: 3px solid var(--accent-bright); border-radius: 4px; outline: 1px solid rgba(0, 0, 0, .35); background: #c4622f; }
+#map-wrap > .hint { margin: var(--space-2) 0 0; }
+
+/* The selected place: under the map, or beside it on wide screens. */
+.map-body { display: grid; gap: var(--space-4); }
+main .panel.map-info { display: flex; flex-direction: column; margin: 0; padding: 0; overflow: hidden; }
+#map-name { scroll-margin-block: 76px var(--space-5); }
+#map-name:focus { outline: none; }
+#map-panel { flex: 1; min-height: 0; padding: var(--space-4); overflow-y: auto; }
+#map-panel h4 { margin: var(--space-3) 0 var(--space-2); }
+
+/* The 3D view takes the picture's place. */
+#map-wrap[data-view="2d"] :is(.map3d, [data-map-tool="top"]),
+#map-wrap[data-view="3d"] :is(#map-box, .map-note, .map-how) { display: none; }
+#map-wrap[data-view="3d"] .map-stage { min-height: min(420px, 70vh); }
+.map3d { position: absolute; inset: 0; background: var(--wa-sky-2); touch-action: none; }
+.map3d:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: -3px; }
+.map3d canvas { display: block; width: 100%; height: 100%; }
+.map3d-pins { --k: 1.05; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 400; }
+.map3d-note {
+    position: absolute;
+    left: 12px;
+    bottom: 10px;
+    max-width: calc(100% - 24px);
+    margin: 0;
+    padding: 4px 9px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--surface) 85%, transparent);
+    color: var(--muted);
+    font-size: var(--text-xs);
+    pointer-events: none;
 }
-.map-legend strong { font: 600 12px var(--sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.map-legend .sw { display: inline-block; width: 16px; height: 16px; margin-right: 7px; border-radius: 5px; vertical-align: -3px; background: var(--fm-free); }
-.map-legend .sw.free { background: var(--fm-free); }
-.map-legend .sw.busy { background: var(--fm-busy); }
-.map-legend .sw.suspended { background: var(--fm-suspended); }
-.map-legend .sw.closed { background: repeating-linear-gradient(45deg, var(--fm-closed) 0 4px, var(--fm-closed-line) 4px 7px); }
-.map-legend .sw.missing { background: radial-gradient(circle, var(--fm-missing-dot) 1.6px, transparent 2px) 0 0 / 6px 6px, var(--fm-missing); }
-.map-legend .sw.road { height: 8px; vertical-align: 1px; border-radius: 4px; background: var(--fm-road); box-shadow: 0 0 0 1.5px var(--fm-road-line); }
-.map-legend .sw.pin { border-radius: 50%; background: var(--fm-paper); border: 2px solid var(--fm-ink); }
 
-.map-panel {
-    margin-top: 16px;
-    padding: 20px 22px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-}
-.map-panel h3 { margin-bottom: 8px; font-size: 20px; }
-
+/* The room list and its filters. */
 .map-chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; margin-top: 8px; }
 .map-chip {
     display: flex;
@@ -1349,83 +1264,29 @@ input, textarea, select {
 .map-chip.missing::before { background: var(--fm-missing); }
 .map-chip.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .map-chip[hidden] { display: none; }
-.map-area.dim { opacity: .22; }
 
 .map-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; }
 .map-toolbar label { display: flex; flex: 1 1 180px; flex-direction: column; gap: 5px; font-size: 14px; font-weight: 600; }
 .map-view { display: inline-flex; padding: 3px; gap: 3px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); }
 main .map-view button.ghost { min-height: 36px; min-width: 48px; border-color: transparent; }
-main .map-view button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
 
-.map-layout { display: grid; gap: 16px; margin-top: 14px; }
-.map-layout > * { min-width: 0; }
-.map-side .map-panel { margin-top: 0; }
-.map-side .map-chips { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+
 /* ================================================================== */
 /* Responsive layout */
 /* ================================================================== */
 /* Wide screens. */
 @media (min-width: 1100px) {
-    .map-layout { grid-template-columns: minmax(0, 1fr) 340px; align-items: start; }
-    .map-side { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; }
+    .map-body:has(> .map-info:not([hidden])) { grid-template-columns: minmax(0, 1fr) 360px; }
+    /* The map sets the height; a long schedule scrolls beside it. */
+    .map-info { height: 0; min-height: 100%; }
 }
-
-#map-wrap[data-view="3d"] .map-scroll,
-#map-wrap[data-view="2d"] .map3d { display: none; }
-#map-wrap .map-scroll { margin-top: 0; }
-
-.map3d {
-    position: relative;
-    height: clamp(360px, 64vh, 660px);
-    overflow: hidden;
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    background: var(--wa-sky-2);
-    box-shadow: var(--shadow);
-    touch-action: none;
-}
-.map3d:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: 2px; }
-.map3d canvas { display: block; width: 100%; height: 100%; }
-.map3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 400; }
-.map3d-tools { position: absolute; top: 12px; right: 12px; display: flex; flex-direction: column; gap: 6px; }
-main .map3d-tools button {
-    min-width: 44px;
-    height: 44px;
-    padding: 0 10px;
-    background: var(--surface);
-    border: 1px solid var(--line);
-    color: var(--text);
-    font-size: var(--text-sm);
-    box-shadow: var(--shadow);
-}
-main .map3d-tools button:first-child,
-main .map3d-tools button:nth-child(2) { font-size: var(--text-lg); }
-main .map3d-tools button:hover { background: var(--surface-2); }
-main .map3d-tools button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
-.map3d-tip {
-    position: absolute;
-    max-width: 260px;
-    padding: 6px 10px;
-    border-radius: var(--radius-sm);
-    background: var(--surface);
-    border: 1px solid var(--line);
-    box-shadow: var(--shadow);
-    color: var(--text);
-    font-size: var(--text-sm);
-    font-weight: 400;
-    pointer-events: none;
-}
-.map3d-note {
-    position: absolute;
-    left: 12px;
-    bottom: 10px;
-    margin: 0;
-    padding: 4px 9px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--surface) 85%, transparent);
-    color: var(--muted);
-    font-size: var(--text-xs);
-    pointer-events: none;
+/* Phones: the map reaches both edges of the screen, and the tab bar at the bottom covers nothing that was just opened. */
+@media (max-width: 760px) {
+    .map-find { flex: 1 1 0; max-width: none; }
+    .map-tools { flex: 1 1 100%; margin: 0; }
+    .map3d-pins { --k: .7; }
+    main .map-stage { width: calc(100% + 32px); max-width: none; height: calc((100cqw + 32px) * 736 / 1315); margin-inline: -16px; border-radius: 0; scroll-margin-bottom: 100px; }
+    #map-name { scroll-margin-bottom: 130px; }
 }
 
 /* Narrower screens: fewer columns. */
@@ -3199,6 +3060,25 @@ main .um-popover button:hover, main .um-popover button:focus-visible { backgroun
     .um-tags { max-width: none; justify-content: flex-start; order: 3; flex-basis: 100%; }
 }
 
+/* ---- System notice: the people picker and the name tags of the chosen people ---- */
+.notice-people { display: grid; justify-items: start; gap: 8px; }
+.people-tags { position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; max-height: 114px; padding: 2px; overflow-y: auto; }
+.people-tags:empty { display: none; }
+main .people-tags button.ghost { max-width: 100%; height: auto; min-height: 32px; padding: 4px 8px 4px 12px; border-color: transparent; border-radius: 99px; background: var(--surface-2); }
+.people-tags button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-tags small { color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+main .people-picker .search-field input { max-width: none; }
+/* Fixed heights: ticking a name or typing never moves the list under the pointer. */
+.people-picker .pick-list { align-content: start; height: clamp(180px, calc(100dvh - 440px), 340px); max-height: none; }
+main .people-picker .pick-list .empty { border: 0; background: none; }
+.people-picker .people-tags { display: flex; height: 82px; }
+.people-picker .people-tags:empty::before { content: "Tick a name to add it here."; color: var(--muted); font-size: var(--text-sm); }
+@media (pointer: coarse) {
+    main .people-tags button.ghost { min-height: 44px; }
+    .people-tags { max-height: 172px; }
+    .people-picker .people-tags { height: 98px; }
+}
+
 /* ---- Disclaimer, Rules and Regulations, and User Agreement (before sign-in) ---- */
 .gl-doc { max-width: 640px; font: 400 var(--text-md)/1.65 var(--sans); }
 .gl-head { display: flex; align-items: flex-start; gap: 16px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
@@ -3623,23 +3503,18 @@ main button.lf-detail-photo { display: block; width: 100%; height: auto; padding
     .lf-detail:has(.lf-detail-photo) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
 
-/* Campus Map: the map with Room Schedule beside it, Room Availability across the full width below. */
-.map-page > .panel { margin: 0; }
-.map-page > .map-avail { grid-column: 1 / -1; }
+/* Campus Map: Room Availability across the full width below the map, and the photo above a selected place's details. */
+main .panel.map-avail { margin-top: var(--space-5); }
 .map-avail h3 { margin: 0 0 var(--space-3); }
 .map-avail h4.sub { margin-top: var(--space-4); }
-main .panel.map-room { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-.map-room #map-panel { flex: 1; min-height: 0; padding: var(--space-4); overflow-y: auto; }
+main .map-avail form.grid-form { margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
 .sched-banner { position: relative; flex: none; display: grid; align-items: end; min-height: 150px; color: #fff; overflow: hidden; }
 .sched-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .sched-banner::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--side-top) 35%, transparent), var(--side-bottom)); }
 .sched-banner > div { position: relative; z-index: 1; display: grid; gap: 2px; padding: var(--space-4); font-size: var(--text-sm); }
 .sched-banner h3 { margin: 0; color: inherit; }
-@media (min-width: 1100px) {
-    .map-layout.map-page { grid-template-columns: minmax(0, 1fr) 360px; align-items: stretch; }
-    /* The map sets the height; a long schedule scrolls beside it. */
-    .map-room { height: 0; min-height: 100%; }
-}
+main .sched-banner button.icon-btn { position: absolute; top: var(--space-2); right: var(--space-2); z-index: 1; width: var(--control-h); height: var(--control-h); background: rgba(0, 0, 0, .4); color: #fff; }
+main .sched-banner button.icon-btn:hover { background: rgba(0, 0, 0, .6); color: #fff; }
 
 /* A button's icon keeps its size beside long text, and stacked panels keep a gap. */
 button .ico { flex: none; }

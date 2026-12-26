@@ -12,7 +12,8 @@ const LOG_KINDS = [
     ["reports", "Reports and suggestions", "reports"],
     ["lost_found", "Lost and Found", "lost_found"],
     ["events", "Events", "events"],
-    ["schedules", "Schedules and exams", ["schedules", "schedule_categories", "schedule_changes", "exam_assignments"]]
+    ["schedules", "Schedules and exams", ["schedules", "schedule_categories", "schedule_changes", "exam_assignments"]],
+    ["notices", "System notices", "notifications"]
 ];
 let logRows = null;
 
@@ -26,7 +27,7 @@ async function renderLogs() {
         <div class="page-head">
             <div>
                 <h2>Activity Logs</h2>
-                <p>Who did what in EduCentral, and when: announcements, class management, reports, Lost and Found, events, schedules and accounts.</p>
+                <p>Who did what in EduCentral, and when: announcements, class management, reports, Lost and Found, events, schedules, system notices and accounts.</p>
             </div>
             <div class="page-actions">
                 <button type="button" class="ghost" data-log-csv><svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>Download CSV</button>

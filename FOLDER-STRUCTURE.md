@@ -24,7 +24,7 @@ school-portal-v2/
 │       ├── assignments/        List, details, status, scores
 │       ├── attendance/         Attendance sheet
 │       ├── auth/               Guidelines, sign-in, session, new password
-│       ├── campus-map/         2D and 3D map
+│       ├── campus-map/         Official campus layout with markers and search, and a 3D view
 │       ├── classes/            Class list, workspace, overview, officers, PDF reports
 │       ├── co-teachers/        Adding and removing co-teachers
 │       ├── dashboard/          Dashboard

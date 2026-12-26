@@ -1,25 +1,7 @@
-// campus-map.js: the interactive campus map. Shows each building area as free, occupied, suspended,
-// closed to students, or not set up, for a chosen date and time. Has a 2D drawing (SVG) and a 3D view
-// (campus-map-3d.js), search and filters, and a details panel for the selected area.
-
-// Every area on the map: its key, name, building, and where it is drawn on the 2D map (x, y, width, height).
-const MAP_AREAS = [
-    { key: "library", name: "Library", building: "Library", x: 38, y: 148, w: 116, h: 284, size: 30, vertical: true },
-    { key: "bonifacio", name: "Bonifacio", building: "North Wing", x: 165, y: 60, w: 90, h: 126, size: 14, vertical: true },
-    { key: "tle lab", name: "TLE Lab", building: "North Wing", x: 257, y: 60, w: 90, h: 126, size: 14, vertical: true },
-    { key: "durian", name: "Durian", building: "North Wing", x: 349, y: 60, w: 90, h: 126, size: 14, vertical: true },
-    { key: "sci lab", name: "Sci Lab", building: "North Wing", x: 441, y: 60, w: 90, h: 126, size: 14, vertical: true },
-    { key: "industrial", name: "Industrial", building: "Industrial Building", x: 571, y: 62, w: 146, h: 84, size: 17, vertical: false },
-    { key: "gym", name: "Gym", building: "Gym", x: 783, y: 74, w: 164, h: 230, size: 30, vertical: false },
-    { key: "lawaan", name: "Lawaan", building: "Southwest Wing", x: 176, y: 388, w: 68, h: 116, size: 12, vertical: true },
-    { key: "dao", name: "Dao", building: "Southwest Wing", x: 246, y: 388, w: 68, h: 116, size: 12, vertical: true },
-    { key: "acacia", name: "Acacia", building: "Southwest Wing", x: 316, y: 388, w: 68, h: 116, size: 12, vertical: true },
-    { key: "aguinaldo", name: "Aguinaldo", building: "Southwest Wing", x: 386, y: 388, w: 68, h: 116, size: 11, vertical: true },
-    { key: "daisy", name: "Daisy", building: "Southeast Wing", x: 456, y: 388, w: 68, h: 116, size: 12, vertical: true },
-    { key: "cattleya", name: "Cattleya", building: "Southeast Wing", x: 526, y: 388, w: 68, h: 116, size: 11, vertical: true },
-    { key: "adelfa", name: "Adelfa", building: "Southeast Wing", x: 596, y: 388, w: 68, h: 116, size: 12, vertical: true },
-    { key: "atis", name: "Atis", building: "Southeast Wing", x: 666, y: 388, w: 68, h: 116, size: 12, vertical: true }
-];
+// campus-map.js: the Campus Map page: the map with its search and controls, the details of the selected place, and Room
+// Availability. Rooms show as free, occupied, suspended, closed to students, or not set up, for a chosen date and time.
+// The places are listed in campus-places.js. The map has two views: the official layout picture (campus-map-2d.js) and
+// a 3D view of it (campus-map-3d.js).
 
 // Text for each room status.
 const MAP_STATUS_TEXT = {
@@ -30,7 +12,7 @@ const MAP_STATUS_TEXT = {
     missing: "Not set up yet"
 };
 
-// Status and room details per area key, and the area currently selected.
+// Status and room details per room key, and the key of the place currently selected.
 let mapState = {};
 let selectedArea = "";
 
@@ -66,7 +48,7 @@ function mapDefaultTimes() {
     return { start: start, end: end };
 }
 
-// Draws the map page: the 2D/3D map with the chosen room's schedule beside it, and Room Availability (date and time,
+// Draws the map page: the map with the selected place's details beside it, and Room Availability (date and time,
 // filters, every room) below both.
 async function renderMap() {
     const content = document.getElementById("main-content");
@@ -76,6 +58,8 @@ async function renderMap() {
     map3dDispose();
     selectedArea = "";
     mapState = {};
+    mapHovered = null;
+    mapFits = true;
 
     const buildings = MAP_AREAS
         .map(function (area) { return area.building; })
@@ -83,35 +67,58 @@ async function renderMap() {
 
     content.innerHTML = `
         <h2>Campus Map</h2>
-        <p>Pick a date and time, then tap a building or room to see if it is free and what is scheduled there.</p>
+        <p>Find a building or facility on the official campus layout. Rooms also show if they are free and what is scheduled there.</p>
 
-        <div class="map-layout map-page">
-        <div id="map-wrap" data-view="3d">
-        <div id="map3d" class="map3d" tabindex="0" aria-label="3D campus map. Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom. Arrow keys pan, plus and minus zoom, R resets. Use the room list to pick a building with the keyboard."></div>
-        <div class="map-scroll"><div id="map-box"></div></div>
-
-        <div class="map-legend">
-            <strong>Legend</strong>
-            <span><i class="sw free"></i>Free</span>
-            <span><i class="sw busy"></i>Occupied</span>
-            <span><i class="sw suspended"></i>Suspended / unavailable</span>
-            <span><i class="sw closed"></i>Not open to students</span>
-            <span><i class="sw missing"></i>Not set up yet</span>
-            <span><i class="sw road"></i>Walkway</span>
-            <span><i class="sw pin"></i>Landmark</span>
-        </div>
-        </div>
-
-        <section class="panel map-room" aria-labelledby="map-room-h">
-            <div class="sched-banner">
-                <img src="assets/images/banner-2.jpg" alt="">
-                <div>
-                    <h3 id="map-room-h">Room Schedule</h3>
-                    <strong id="map-category"></strong>
-                    <span id="map-day"></span>
+        <section id="map-wrap" data-view="2d" aria-label="Campus map">
+            <div class="map-bar">
+                <div class="map-find">
+                    <label class="search-field">${classIcon("search")}<input type="search" id="map-find" placeholder="Search locations" aria-label="Search campus locations" aria-controls="map-results" autocomplete="off"></label>
+                    <div id="map-results" class="map-results" hidden></div>
+                </div>
+                <div class="map-view" role="group" aria-label="Map view">
+                    <button type="button" class="ghost" data-map-view="2d" aria-pressed="true">2D</button>
+                    <button type="button" class="ghost" data-map-view="3d" aria-pressed="false">3D</button>
+                </div>
+                <div class="map-tools" role="group" aria-label="Zoom">
+                    <button type="button" class="ghost" data-map-tool="top" aria-pressed="false">Top view</button>
+                    <button type="button" class="ghost" data-map-tool="out" aria-label="Zoom out" title="Zoom out">${classIcon("minus")}</button>
+                    <button type="button" class="ghost" data-map-tool="in" aria-label="Zoom in" title="Zoom in">${classIcon("plus")}</button>
+                    <button type="button" class="ghost" data-map-tool="reset">${classIcon("fit")}Reset view</button>
                 </div>
             </div>
-            <div id="map-panel" tabindex="0" role="region" aria-labelledby="map-room-h"><p class="empty">Select a building on the map or in the list to see what is scheduled there.</p></div>
+
+            <div class="map-body">
+                <div id="map-stage" class="map-stage">
+                    <div id="map-box"></div>
+                    <div id="map-tip" class="map-tip" hidden></div>
+                    <p class="map-note is-loading" role="status">Loading the campus map...</p>
+                    <div class="map-note is-error" role="alert">
+                        <p>The picture of the campus did not load. Check your connection.</p>
+                        <button type="button" class="ghost" data-map-retry>Try again</button>
+                    </div>
+                    <div id="map3d" class="map3d" tabindex="0" role="group" aria-label="3D campus map. Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom. Arrow keys pan, plus and minus zoom, R resets. Use the search above to pick a place with the keyboard."></div>
+                </div>
+
+                <section id="map-info" class="panel map-info" hidden>
+                    <div class="sched-banner">
+                        <img src="assets/images/banner-2.jpg" alt="">
+                        <div>
+                            <h3 id="map-name" tabindex="-1"></h3>
+                            <strong id="map-category"></strong>
+                            <span id="map-day"></span>
+                        </div>
+                        <button type="button" class="icon-btn" id="map-close" aria-label="Close and return to the map" title="Close">${classIcon("x")}</button>
+                    </div>
+                    <div id="map-panel" tabindex="0" role="region" aria-labelledby="map-name"></div>
+                </section>
+            </div>
+
+            <ul class="map-legend" aria-label="Legend">
+                ${Object.keys(MAP_STATUS_TEXT).map(function (key) { return `<li>${mapMarkerIcon(key)}${MAP_STATUS_TEXT[key]}</li>`; }).join("")}
+                <li>${mapMarkerIcon("")}Other place</li>
+                <li><i class="map-key-selected"></i>Selected</li>
+            </ul>
+            <p class="hint">This is an illustrated map, not GPS, so marker positions are approximate. <span class="map-how">Zoom with the buttons, a pinch, or Ctrl and scroll, then drag to move around.</span></p>
         </section>
 
         <section class="panel map-avail" aria-labelledby="map-avail-h">
@@ -141,17 +148,12 @@ async function renderMap() {
                     ${Object.keys(MAP_STATUS_TEXT).map(function (key) { return `<option value="${key}">${MAP_STATUS_TEXT[key]}</option>`; }).join("")}
                 </select>
             </label>
-            <div class="map-view" role="group" aria-label="Map view">
-                <button type="button" class="ghost" data-map-view="3d" aria-pressed="true">3D</button>
-                <button type="button" class="ghost" data-map-view="2d" aria-pressed="false">2D</button>
-            </div>
         </div>
 
             <h4 class="sub">All rooms</h4>
             <div id="map-chips" class="map-chips"></div>
             <p id="map-none" class="empty" hidden>No rooms match these filters.</p>
         </section>
-        </div>
     `;
 
     document.getElementById("map-form").addEventListener("submit", function (event) {
@@ -169,23 +171,35 @@ async function renderMap() {
         event.preventDefault();
         const first = document.querySelector("#map-chips .map-chip:not([hidden])");
         if (first) {
-            showMapPanel(first.dataset.area);
+            selectPlace(first.dataset.area);
         }
     });
     document.querySelectorAll("[data-map-view]").forEach(function (button) {
         button.addEventListener("click", function () { mapSetView(button.dataset.mapView); });
     });
+    document.querySelectorAll("[data-map-tool]").forEach(function (button) {
+        button.addEventListener("click", function () { mapTool(button.dataset.mapTool); });
+    });
+    document.querySelector("[data-map-retry]").addEventListener("click", drawMap);
+    document.getElementById("map-close").addEventListener("click", closePlace);
+    document.getElementById("map-wrap").addEventListener("keydown", function (event) {
+        if (event.key === "Escape") {
+            closePlace();
+        }
+    });
 
-    if (map3dSupported()) {
-        map3dInit(document.getElementById("map3d"));
-    } else {
-        mapFallback2d("This device cannot show the 3D map, so the flat map is shown instead.");
-    }
+    mapSearchListen();
+    mapListen();
+    drawMap();
+    new ResizeObserver(mapResize).observe(document.getElementById("map-box"));
 
     await refreshMap();
 }
 
-// Switches between the 2D and 3D views.
+// ======================================================================
+// Views and controls
+// ======================================================================
+// Switches between the official layout and the 3D view, which is only loaded when it is first opened.
 function mapSetView(view) {
     const wrap = document.getElementById("map-wrap");
     if (!wrap) {
@@ -195,19 +209,123 @@ function mapSetView(view) {
     document.querySelectorAll("[data-map-view]").forEach(function (button) {
         button.setAttribute("aria-pressed", String(button.dataset.mapView === view));
     });
+    if (view === "2d") {
+        mapResize();
+        if (selectedArea) {
+            mapReveal(findPlace(selectedArea));  // it may have been chosen in 3D
+        }
+        return;
+    }
+    ["in", "out", "reset"].forEach(function (name) { mapToolState(name, false); });
+    mapShowTip(null);
+    if (map3d) {
+        map3dRequest();
+        return;
+    }
+    if (map3dSupported()) {
+        map3dInit(document.getElementById("map3d"));
+    } else {
+        mapFallback2d("This device cannot show the 3D map, so the flat map is shown instead.");
+    }
 }
 
-// Stays on 2D and disables the 3D button with a reason (e.g. no WebGL).
+// Goes back to 2D and disables the 3D button with a reason (e.g. no WebGL).
 function mapFallback2d(message) {
     mapSetView("2d");
     const button = document.querySelector('[data-map-view="3d"]');
     if (button) {
         button.disabled = true;
         button.title = message;
+        toast(message, "warning");
     }
-    showStatus("map-status", message, false);
 }
 
+// The zoom controls work on whichever view is open.
+function mapTool(name) {
+    if (document.getElementById("map-wrap").dataset.view === "3d") {
+        map3dTool(name);
+    } else if (name === "reset") {
+        mapReset();
+    } else {
+        mapZoom(name === "in" ? 1.5 : 1 / 1.5);
+    }
+}
+
+// ======================================================================
+// Search
+// ======================================================================
+// Lists the places that match what is typed, under the search box. With nothing typed it lists every place.
+function mapDrawResults() {
+    const typed = field("map-find");
+    const found = findPlaces(typed);
+    const box = document.getElementById("map-results");
+
+    box.hidden = false;
+    box.innerHTML = `<p class="hint" role="status">${found.length ? countOf(found.length, "place", "places") : `No place on the campus map matches "${safe(typed)}".`}</p>`
+        + found.map(function (place) {
+            const state = mapState[place.key];
+            // The room list may spell a name differently from the printed layout.
+            const about = [mapOtherName(place), place.building !== place.label && place.building, state && MAP_STATUS_TEXT[state.status]].filter(Boolean);
+            return `<button type="button" data-area="${place.key}">${mapMarkerIcon(state && state.status)}<span>${safe(place.label)}${about.length ? `<small>${safe(about.join(" · "))}</small>` : ""}</span></button>`;
+        }).join("");
+}
+
+function mapCloseResults() {
+    const box = document.getElementById("map-results");
+    if (box) {
+        box.hidden = true;
+    }
+}
+
+// Opens the list on focus or typing. Down and Up move through it, Enter takes the first match, Escape closes it.
+function mapSearchListen() {
+    const input = document.getElementById("map-find");
+    const box = document.getElementById("map-results");
+
+    input.addEventListener("focus", mapDrawResults);
+    input.addEventListener("input", mapDrawResults);
+    input.closest(".map-find").addEventListener("keydown", function (event) {
+        const buttons = box.hidden ? [] : Array.from(box.querySelectorAll("button"));
+        const at = buttons.indexOf(document.activeElement);  // -1 in the search box
+
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            if (box.hidden) {
+                mapDrawResults();
+                return;
+            }
+            const to = buttons[at + (event.key === "ArrowDown" ? 1 : -1)] || (event.key === "ArrowUp" ? input : null);
+            if (to) {
+                to.focus();
+            }
+        } else if (event.key === "Enter" && at === -1 && buttons.length && input.value.trim()) {
+            event.preventDefault();
+            selectPlace(buttons[0].dataset.area);
+        } else if (event.key === "Escape" && !box.hidden) {
+            event.preventDefault();  // a search box would also clear itself, which opens the list again
+            event.stopPropagation();
+            input.focus();
+            mapCloseResults();
+        }
+    });
+    // Tabbing out of the search closes the list; a tap elsewhere does so in the pointerdown handler below.
+    input.closest(".map-find").addEventListener("focusout", function (event) {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
+            mapCloseResults();
+        }
+    });
+}
+
+// A room's name in the portal when it is spelled differently on the printed layout, otherwise "".
+function mapOtherName(place) {
+    const room = mapState[place.key] && mapState[place.key].room;
+    const name = room ? room.name : place.name || "";
+    return name.toLowerCase() === place.label.toLowerCase() ? "" : name;
+}
+
+// ======================================================================
+// Room statuses
+// ======================================================================
 // Whether an area matches the search text, building filter and status filter.
 function mapMatches(area) {
     const text = field("map-search").trim().toLowerCase();
@@ -221,28 +339,25 @@ function mapMatches(area) {
         && (!status || (state && state.status === status));
 }
 
-// Dims or hides areas that don't match the filters, in both the 2D and 3D views.
+// Hides the rooms that don't match the filters in the list, and fades them in both views of the map. The filters are
+// about rooms, so while one is on the other places fade too.
 function mapApplyFilter() {
     if (!document.getElementById("map-search")) {
         return;
     }
-    const hidden = [];
+    const rooms = MAP_AREAS.filter(function (area) { return mapMatches(area); });
+    const hidden = rooms.length === MAP_AREAS.length ? [] : MAP_PLACES
+        .filter(function (place) { return rooms.indexOf(place) === -1; })
+        .map(function (place) { return place.key; });
 
-    MAP_AREAS.forEach(function (area) {
-        const match = mapMatches(area);
-        if (!match) {
-            hidden.push(area.key);
-        }
-        document.querySelectorAll('[data-area="' + area.key + '"]').forEach(function (element) {
-            if (element.classList.contains("map-chip")) {
-                element.hidden = !match;
-            } else {
-                element.classList.toggle("dim", !match);
-            }
-        });
+    document.querySelectorAll("#map-chips .map-chip").forEach(function (chip) {
+        chip.hidden = hidden.indexOf(chip.dataset.area) !== -1;
+    });
+    document.querySelectorAll("#map-stage .map-pin").forEach(function (pin) {
+        pin.classList.toggle("dim", hidden.indexOf(pin.dataset.area) !== -1);
     });
 
-    document.getElementById("map-none").hidden = hidden.length < MAP_AREAS.length;
+    document.getElementById("map-none").hidden = rooms.length > 0;
     map3dFilter(hidden);
 }
 
@@ -293,16 +408,19 @@ async function refreshMap() {
     if (!document.getElementById("map-category")) {
         return;  // another page was opened meanwhile
     }
-    document.getElementById("map-category").textContent = activeCategory().name;
-    document.getElementById("map-day").textContent = msLongDate(date);
 
     const data = availability.data;
-    const error = availability.error;
+    const error = availability.error || changesResult.error || schedulesResult.error;
     const suspensions = changesResult.data || [];
     const schedules = schedulesResult.data || [];
 
-    if (error) {
+    // getRooms gives an empty list when it fails, which would make every room look "not set up yet".
+    if (error || (data.length && !rooms.length)) {
         showStatus("map-status", "Could not check the rooms. Please try again.", true);
+        // Statuses from an earlier check would be for another time.
+        mapState = {};
+        mapShowState();
+        drawAdmin();
         return;
     }
 
@@ -345,206 +463,25 @@ async function refreshMap() {
         : free + " free, " + busy + " occupied" + (suspended ? ", " + suspended + " suspended" : "");
     showStatus("map-status", summary + " from " + to12h(start) + " to " + to12h(end) + ".", Boolean(wholeSchool));
 
-    drawMap();
-    drawChips();
+    mapShowState();
     drawAdmin();
+}
 
+// Shows the statuses and the selected place everywhere: both views, the room list and the details.
+function mapShowState() {
+    mapPaint();
+    map3dPaint();
+    drawChips();
     if (selectedArea) {
         showMapPanel(selectedArea);
     }
 }
 
-// ======================================================================
-// 2D map drawing
-// ======================================================================
-// Short status words drawn on the buildings.
-const MAP_SHORT_STATUS = {
-    free: "FREE",
-    busy: "OCCUPIED",
-    suspended: "SUSPENDED",
-    closed: "CLOSED",
-    missing: "NOT SET UP"
-};
-
-// Positions of landmark bubbles, wing signs, trees and bushes in the 2D drawing.
-const MAP_LANDMARKS = {
-    library: { x: 96, y: 98, r: 33, tip: 146 },
-    industrial: { x: 644, y: 12, r: 40, tip: 60 },
-    gym: { x: 865, y: 26, r: 33, tip: 72 }
-};
-
-const MAP_SIGNS = [
-    { text: "NORTH WING", x: 345, y: 34, w: 128, up: false, tip: 58 },
-    { text: "SOUTHWEST WING", x: 315, y: 524, w: 160, up: true, tip: 504 },
-    { text: "SOUTHEAST WING", x: 595, y: 524, w: 160, up: true, tip: 504 }
-];
-
-const MAP_TREES = [
-    [22, 62], [22, 140], [18, 360], [150, 30], [548, 92], [548, 150],
-    [584, 172], [706, 168], [742, 176], [978, 120], [978, 232],
-    [836, 336], [906, 326], [962, 362], [852, 418], [934, 440],
-    [826, 470], [874, 500], [982, 500], [124, 470], [150, 448],
-    [60, 230], [60, 310], [18, 240], [18, 460],
-    [460, 30], [520, 30], [200, 30], [260, 30],
-    [740, 30], [800, 30], [860, 30],
-    [460, 550], [520, 550], [200, 550], [260, 550], [340, 550],
-    [600, 550], [660, 550], [720, 550], [780, 550],
-    [978, 340], [978, 440], [906, 500], [962, 500],
-    [808, 200], [808, 280], [770, 230]
-];
-
-const MAP_BUSHES = [];
-
-// A round label bubble with a pointer.
-function mapBubble(text, x, y, r, tip) {
-    return `
-        <g class="fm-pin">
-            <path class="fm-pin-tail" d="M ${x - 9} ${y + r - 6} L ${x} ${tip} L ${x + 9} ${y + r - 6} Z"></path>
-            <circle class="fm-pin-body" cx="${x}" cy="${y}" r="${r}"></circle>
-            <text class="fm-pin-text" x="${x}" y="${y}">${text}</text>
-        </g>
-    `;
-}
-
-// A wing sign.
-function mapSign(sign) {
-    const half = sign.w / 2;
-    const edge = sign.up ? sign.y - 11 : sign.y + 11;
-
-    return `
-        <g class="fm-pin fm-sign">
-            <path class="fm-pin-tail" d="M ${sign.x - 7} ${edge} L ${sign.x} ${sign.tip} L ${sign.x + 7} ${edge} Z"></path>
-            <rect class="fm-pin-body" x="${sign.x - half}" y="${sign.y - 12}" width="${sign.w}" height="24" rx="12"></rect>
-            <text class="fm-pin-text" x="${sign.x}" y="${sign.y}">${sign.text}</text>
-        </g>
-    `;
-}
-
-// A tree.
-function mapTree(x, y) {
-    return `
-        <g class="fm-tree">
-            <rect class="fm-trunk" x="${x - 1.5}" y="${y + 8}" width="3" height="6"></rect>
-            <path class="fm-leaf" d="M ${x} ${y - 12} L ${x + 9} ${y + 9} L ${x - 9} ${y + 9} Z"></path>
-        </g>
-    `;
-}
-
-// A decorative balloon.
-function mapBalloon(x, y, scale) {
-    return `
-        <g transform="translate(${x} ${y}) scale(${scale})">
-            <g class="fm-balloon">
-                <path class="fm-balloon-body" d="M 0 -26 C 18 -26 22 -10 18 0 C 14 10 6 16 4 20 L -4 20 C -6 16 -14 10 -18 0 C -22 -10 -18 -26 0 -26 Z"></path>
-                <path class="fm-balloon-stripe" d="M 0 -26 C 8 -26 9 -8 7 2 C 6 10 3 16 2 20 L -2 20 C -3 16 -6 10 -7 2 C -9 -8 -8 -26 0 -26 Z"></path>
-                <line class="fm-rope" x1="-4" y1="20" x2="-3" y2="26"></line>
-                <line class="fm-rope" x1="4" y1="20" x2="3" y2="26"></line>
-                <rect class="fm-basket" x="-4" y="26" width="8" height="6" rx="1"></rect>
-            </g>
-        </g>
-    `;
-}
-
-// Background scenery: grass, sports field, roads, trees, bushes and wing banners.
-function mapScenery() {
-    const trees = MAP_TREES.map(function (spot) { return mapTree(spot[0], spot[1]); }).join("");
-    const bushes = MAP_BUSHES.map(function (spot) {
-        return `<circle class="fm-bush" cx="${spot[0]}" cy="${spot[1]}" r="6"></circle>`;
-    }).join("");
-
-    return `
-        <rect class="fm-grass" x="0" y="-70" width="1000" height="640" rx="10"></rect>
-        <ellipse class="fm-patch" cx="110" cy="40" rx="90" ry="38"></ellipse>
-        <ellipse class="fm-patch" cx="900" cy="440" rx="110" ry="90"></ellipse>
-        <ellipse class="fm-patch" cx="660" cy="170" rx="120" ry="26"></ellipse>
-        <ellipse class="fm-patch" cx="60" cy="470" rx="70" ry="40"></ellipse>
-
-        <rect class="fm-field" x="200" y="218" width="530" height="130" rx="40"></rect>
-        <rect class="fm-field-line" x="222" y="232" width="486" height="102" rx="30"></rect>
-        <text class="fm-field-text" x="465" y="283">FIELD</text>
-
-        <g class="fm-roads">
-            <rect class="fm-road" x="170" y="198" width="590" height="170" rx="62"></rect>
-            <path class="fm-road" d="M 170 290 H 150"></path>
-            <path class="fm-road" d="M 760 250 H 787"></path>
-            <path class="fm-road" d="M 644 198 V 142"></path>
-        </g>
-        <g class="fm-road-lines">
-            <rect class="fm-road-line" x="170" y="198" width="590" height="170" rx="62"></rect>
-        </g>
-
-
-        ${trees}
-        ${bushes}
-        ${mapBalloon(60, -32, 1)}
-        ${mapBalloon(760, -44, 0.65)}
-        ${mapBalloon(952, -40, 0.85)}
-
-        <g class="fm-banner">
-            <rect class="fm-banner-back" x="272" y="-50" width="268" height="44" rx="4"></rect>
-            <rect class="fm-banner-back" x="266" y="-55" width="268" height="44" rx="4"></rect>
-            <rect class="fm-banner-front" x="260" y="-60" width="268" height="44" rx="4"></rect>
-            <text class="fm-banner-text" x="394" y="-38">CAMPUS MAP</text>
-        </g>
-    `;
-}
-
-// One area drawn as a building, coloured by its status, clickable and keyboard reachable.
-function mapBuilding(area, state) {
-    const cx = area.x + area.w / 2;
-    const cy = area.y + area.h / 2;
-    const label = MAP_STATUS_TEXT[state.status];
-    const landmark = MAP_LANDMARKS[area.key];
-    const roof = Math.min(14, area.h * 0.16);
-    const turn = area.vertical && !landmark ? ` transform="rotate(-90 ${cx} ${cy})"` : "";
-    const inside = landmark
-        ? `<text class="map-label fm-status-text" x="${cx}" y="${cy}"${area.vertical ? ` transform="rotate(-90 ${cx} ${cy})"` : ""}>${MAP_SHORT_STATUS[state.status]}</text>`
-        : `<text class="map-label" x="${cx}" y="${cy}" style="font-size:${area.size}px"${turn}>${area.name.toUpperCase()}</text>`;
-    const pin = landmark ? mapBubble(area.name.toUpperCase(), landmark.x, landmark.y, landmark.r, landmark.tip) : "";
-
-    return `
-        <g class="map-area ${state.status}${area.key === selectedArea ? " selected" : ""}" data-area="${area.key}" tabindex="0" role="button" aria-label="${area.name}: ${label}">
-            <title>${area.name}: ${label}</title>
-            <rect class="fm-shadow" x="${area.x + 4}" y="${area.y + 5}" width="${area.w}" height="${area.h}" rx="6"></rect>
-            <rect class="shape" x="${area.x}" y="${area.y}" width="${area.w}" height="${area.h}" rx="6"></rect>
-            <rect class="fm-roof" x="${area.x + 3}" y="${area.y + 3}" width="${area.w - 6}" height="${roof}" rx="3"></rect>
-            ${inside}
-            ${pin}
-        </g>
-    `;
-}
-
-// Draws the whole 2D map.
-function drawMap() {
-    const buildings = MAP_AREAS.map(function (area) {
-        return mapBuilding(area, mapState[area.key]);
-    }).join("");
-
-    document.getElementById("map-box").innerHTML = `
-        <svg class="campus-map" viewBox="0 -70 1000 640" role="group" aria-label="Campus map">
-            <defs>
-                <pattern id="fm-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect class="fm-hatch-base" width="10" height="10"></rect>
-                    <rect class="fm-hatch-line" width="4" height="10"></rect>
-                </pattern>
-                <pattern id="fm-dots" width="9" height="9" patternUnits="userSpaceOnUse">
-                    <rect class="fm-dots-base" width="9" height="9"></rect>
-                    <circle class="fm-dots-dot" cx="4.5" cy="4.5" r="1.8"></circle>
-                </pattern>
-            </defs>
-            ${mapScenery()}
-            ${MAP_SIGNS.map(mapSign).join("")}
-            ${buildings}
-        </svg>
-    `;
-    map3dPaint();
-}
-
-// Draws the list of area chips under the map.
+// Draws the list of rooms under the map.
 function drawChips() {
     document.getElementById("map-chips").innerHTML = MAP_AREAS.map(function (area) {
         const state = mapState[area.key];
-        return `<div class="map-chip ${state.status}${area.key === selectedArea ? " selected" : ""}" data-area="${area.key}" tabindex="0" role="button">${area.name}</div>`;
+        return `<div class="map-chip ${state ? state.status : ""}${area.key === selectedArea ? " selected" : ""}" data-area="${area.key}" tabindex="0" role="button">${area.name}</div>`;
     }).join("");
     mapApplyFilter();
 }
@@ -560,7 +497,7 @@ function drawAdmin() {
 
     const manage = `<button type="button" class="ghost" id="map-rooms"><svg class="ico" aria-hidden="true"><use href="#i-door"/></svg>Manage rooms</button>`;
     const missing = MAP_AREAS.filter(function (area) {
-        return mapState[area.key].status === "missing";
+        return mapState[area.key] && mapState[area.key].status === "missing";
     });
 
     if (missing.length === 0) {
@@ -600,37 +537,82 @@ async function addMapRooms(keys) {
     await refreshMap();
 }
 
-// Selects an area and shows its details: status, room, and what is scheduled there.
-async function showMapPanel(key) {
+// ======================================================================
+// The selected place
+// ======================================================================
+// Selects a place: outlines it on the map, brings it into view and opens its details. onMap: it was picked on the map
+// itself, so the map is already on screen.
+function selectPlace(key, onMap) {
+    const place = findPlace(key);
+    const name = document.getElementById("map-name");
+    if (!place) {
+        return;
+    }
     selectedArea = key;
+    mapCloseResults();
+    document.getElementById("map-find").value = "";
+    name.textContent = place.label;
+    document.getElementById("map-info").hidden = false;
 
-    document.querySelectorAll("[data-area]").forEach(function (element) {
-        element.classList.toggle("selected", element.dataset.area === key);
-    });
+    mapShowState();
+    mapReveal(place);
     map3dSelect(key);
 
-    const area = MAP_AREAS.find(function (item) { return item.key === key; });
+    // The least scrolling that shows the map and the place's name; on phones the details are under the map.
+    if (!onMap) {
+        document.getElementById("map-stage").scrollIntoView({ block: "nearest" });
+    }
+    name.scrollIntoView({ block: "nearest" });
+    name.focus({ preventScroll: true });
+}
+
+// Closes the details and goes back to the map, at the place that was open.
+function closePlace() {
+    const key = selectedArea;
+    if (!key) {
+        return;
+    }
+    selectedArea = "";
+    document.getElementById("map-info").hidden = true;
+    mapShowState();
+    mapResize();
+    const back = document.getElementById("map-wrap").dataset.view === "3d" ? "#map3d" : '#map-box [data-area="' + key + '"]';
+    document.querySelector(back).focus({ preventScroll: true });
+}
+
+// Fills in the details of a place: for a room its status and what is scheduled there. Other places have only a name,
+// because the portal keeps nothing else about them.
+async function showMapPanel(key) {
+    const area = findPlace(key);
     const state = mapState[key];
     const panel = document.getElementById("map-panel");
+    const date = field("map-date");
 
-    if (!area || !state) {
+    document.getElementById("map-category").textContent = area.building && state ? activeCategory().name : "";
+    document.getElementById("map-day").textContent = area.building && date ? msLongDate(date) : "";
+
+    if (!area.building) {
+        panel.innerHTML = `<p>EduCentral has no other details about this place.</p>`;
+        return;
+    }
+    if (!state) {
+        panel.innerHTML = `<p>This room's status is not available yet. Use Check rooms under Room Availability to try again.</p>`;
         return;
     }
 
     const badge = state.status === "free"
         ? "approved"
         : (state.status === "busy" || state.status === "suspended" ? "rejected" : "");
+    const otherName = mapOtherName(area);
     let html = `
-        <div class="map-panel">
-            <h3>${safe(area.name)}</h3>
             <div class="report-top">
                 <span class="badge ${badge}">${MAP_STATUS_TEXT[state.status]}</span>
                 <span class="hint">${safe((state.room && state.room.building) || area.building)}</span>
                 ${state.room && state.room.capacity ? `<span class="hint">${state.room.capacity} seats</span>` : ""}
             </div>
+            ${otherName ? `<p class="hint">Schedules call this room <strong>${safe(otherName)}</strong>.</p>` : ""}
     `;
 
-    const date = field("map-date");
     const selectedStart = field("map-start");
     const selectedEnd = field("map-end");
     const suspendedNote = state.suspension
@@ -648,16 +630,16 @@ async function showMapPanel(key) {
         if (currentRole === "teacher" && hasPermission(currentProfile, "schedules.manage")) {
             html += `<button type="button" data-map-add="${area.key}" style="margin-top:8px">Add this room</button>`;
         }
-        panel.innerHTML = html + `</div>`;
+        panel.innerHTML = html;
         return;
     }
 
     if (state.status === "closed") {
-        panel.innerHTML = html + `<p>This room is not open for student room checks.</p></div>`;
+        panel.innerHTML = html + `<p>This room is not open for student room checks.</p>`;
         return;
     }
 
-    panel.innerHTML = html + `<p class="empty">Loading what is scheduled here...</p></div>`;
+    panel.innerHTML = html + `<p class="empty">Loading what is scheduled here...</p>`;
 
     const day = WEEKDAYS[new Date(date + "T00:00:00").getDay()];
     const roomId = state.room.id;
@@ -669,7 +651,13 @@ async function showMapPanel(key) {
         supabaseClient.from("schedule_changes").select("kind, reason, schedule_id, section, audience").eq("change_date", date).eq("kind", "Suspension")
     ]);
 
-    if (selectedArea !== key) {
+    // Another place was picked, or the rooms were checked again, while this was loading.
+    if (selectedArea !== key || mapState[key] !== state) {
+        return;
+    }
+
+    if (results.some(function (result) { return result.error; })) {
+        panel.innerHTML = html + `<p class="empty">Could not load what is scheduled here. Select the room again to retry.</p>`;
         return;
     }
 
@@ -705,17 +693,20 @@ async function showMapPanel(key) {
         html += `<p class="hint"><strong>Unavailable:</strong> Occupied from ${to12h(selectedStart)} to ${to12h(selectedEnd)}.</p>`;
     }
 
-    html += rows.length ? buildTable(["Time", "What"], rows) : `<p class="empty">Nothing is listed in this room on this day.</p>`;
+    html += `<h4>Room Schedule</h4>` + (rows.length ? buildTable(["Time", "What"], rows) : `<p class="empty">Nothing is listed in this room on this day.</p>`);
 
-    panel.innerHTML = html + `</div>`;
+    panel.innerHTML = html;
 }
 
-// Clicks: select an area, create all missing rooms (#map-seed), or create one (data-map-add).
+// Clicks: select a place from the search or the room list, create all missing rooms (#map-seed), or create one
+// (data-map-add). Clicks on the map itself are handled in campus-map-2d.js.
 document.addEventListener("click", async function (event) {
     const area = event.target.closest("[data-area]");
 
     if (area) {
-        showMapPanel(area.dataset.area);
+        if (!area.closest("#map-box")) {
+            selectPlace(area.dataset.area);
+        }
         return;
     }
 
@@ -742,7 +733,13 @@ document.addEventListener("click", async function (event) {
     }
 });
 
-// Enter or Space on a focused area selects it (keyboard access).
+document.addEventListener("pointerdown", function (event) {
+    if (!event.target.closest(".map-find")) {
+        mapCloseResults();
+    }
+});
+
+// Enter or Space on a focused marker, search result or room selects it (keyboard access).
 document.addEventListener("keydown", function (event) {
     if (event.key !== "Enter" && event.key !== " ") {
         return;
@@ -752,6 +749,6 @@ document.addEventListener("keydown", function (event) {
 
     if (area) {
         event.preventDefault();
-        showMapPanel(area.dataset.area);
+        selectPlace(area.dataset.area, Boolean(area.closest("#map-box")));
     }
-}); 
+});

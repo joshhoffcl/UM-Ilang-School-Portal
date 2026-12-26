@@ -309,6 +309,16 @@ function questionRange(from, to, total) {
     return from > to ? { error: "The first question must not come after the last one." } : { from: from, to: to };
 }
 
+// Whether text has every word of what was typed, whole or in part, in any order. Capitals, accents and punctuation do not
+// count, so "pena" finds "Peña" and "cruz, juan" finds "Juan Dela Cruz". Typing nothing matches everything.
+function matchesWords(text, typed) {
+    const words = function (value) {
+        return String(value || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    };
+    const all = words(text);
+    return words(typed).split(" ").every(function (word) { return all.includes(word); });
+}
+
 if (typeof module !== "undefined") {
-    module.exports = { noticeKeys, suspensionCovers, questionRange, groupReports, daysWaiting, updatePile, isValidClassLevel, CLASS_STRANDS, LOGIN_DOMAIN, TASK_STATUSES, PERMISSIONS, hasPermission, isValidUsername, loginEmail, taskDeadline, assignmentStatus, schoolNow, timeMinutes, currentClass, isNewPost, inDateRange, taskReportDate, daySummary, nextClass, dueTodos, weekSummary };
+    module.exports = { matchesWords, noticeKeys, suspensionCovers, questionRange, groupReports, daysWaiting, updatePile, isValidClassLevel, CLASS_STRANDS, LOGIN_DOMAIN, TASK_STATUSES, PERMISSIONS, hasPermission, isValidUsername, loginEmail, taskDeadline, assignmentStatus, schoolNow, timeMinutes, currentClass, isNewPost, inDateRange, taskReportDate, daySummary, nextClass, dueTodos, weekSummary };
 }

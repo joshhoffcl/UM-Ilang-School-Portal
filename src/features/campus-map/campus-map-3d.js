@@ -1,12 +1,21 @@
 // campus-map-3d.js: the 3D view of the campus map, built with three.js (loaded on demand from the import map
-// in index.html). Buildings are coloured by the same statuses as the 2D map; click one to select it.
+// in index.html). It is the official layout picture laid flat, with every building on it raised and the flat map's
+// markers above it. Rooms' walls are coloured by status; click a place to select it.
 
-// Building heights (others use the default), which side each entrance faces, and the two camera positions
-// (angled view and top-down view).
-const MAP3D_HEIGHT = { "Library": 46, "Gym": 50, "Industrial Building": 34 };
-const MAP3D_DEFAULT_HEIGHT = 26;
-const MAP3D_ENTRANCE = { "North Wing": "s", "Southwest Wing": "n", "Southeast Wing": "n", "Library": "e", "Industrial Building": "s", "Gym": "w" };
-const MAP3D_ISO = [590, 767, 873];
+// Picture pixels to scene units: the campus is 1000 units wide, with the middle of the picture at the centre.
+const MAP3D_SCALE = 1000 / MAP_W;
+// The layout gives no heights, so every building is raised the same.
+const MAP3D_HEIGHT = 24;
+// Roofs on the layout without a readable name: raised like the others, but they cannot be selected.
+const MAP3D_UNNAMED = [
+    [[173, 68], [200, 68], [200, 96], [173, 96]],
+    [[239, 201], [340, 201], [340, 248], [239, 248]],
+    [[239, 458], [354, 458], [354, 513], [239, 513]],
+    [[107, 349], [140, 344], [171, 532], [137, 537]],
+    [[47, 504], [206, 504], [206, 583], [47, 583]]
+];
+// The two camera positions: angled view and top-down view.
+const MAP3D_ISO = [170, 960, 720];
 const MAP3D_TOP = [0, 1150, 1];
 
 // The live 3D scene, or null when it is not open. map3dToken cancels a load that finishes after the user left.
@@ -34,7 +43,7 @@ function map3dDark() {
 }
 
 // Colours a material or light from a CSS variable and remembers it, so map3dTheme can recolour it later.
-// prop is "color" (default), "emissive" or "groundColor".
+// prop is "color" (default) or "groundColor".
 function map3dTint(target, name, fallback, prop) {
     const key = prop || "color";
     target.userData.tint = Object.assign(target.userData.tint || {}, { [key]: [name, fallback] });
@@ -42,76 +51,28 @@ function map3dTint(target, name, fallback, prop) {
     return target;
 }
 
-// Gives a number (light intensity, window glow, line opacity) one value in light mode and one in dark mode.
+// Gives a light one brightness in light mode and another in dark mode.
 function map3dLevel(target, prop, light, dark) {
     target.userData.level = Object.assign(target.userData.level || {}, { [prop]: [light, dark] });
     target[prop] = map3dDark() ? dark : light;
     return target;
 }
 
-// Adds a rounded rectangle to a three.js shape path.
-function map3dRoundRect(THREE, x, y, w, h, r, path) {
-    const p = path || new THREE.Shape();
-    const X = function (v) { return v - 500; };
-    const Y = function (v) { return 250 - v; };
-    p.moveTo(X(x + r), Y(y));
-    p.lineTo(X(x + w - r), Y(y));
-    p.quadraticCurveTo(X(x + w), Y(y), X(x + w), Y(y + r));
-    p.lineTo(X(x + w), Y(y + h - r));
-    p.quadraticCurveTo(X(x + w), Y(y + h), X(x + w - r), Y(y + h));
-    p.lineTo(X(x + r), Y(y + h));
-    p.quadraticCurveTo(X(x), Y(y + h), X(x), Y(y + h - r));
-    p.lineTo(X(x), Y(y + r));
-    p.quadraticCurveTo(X(x), Y(y), X(x + r), Y(y));
-    return p;
+// Where a picture point is in the scene.
+function map3dX(x) {
+    return (x - MAP_W / 2) * MAP3D_SCALE;
+}
+function map3dZ(y) {
+    return (y - MAP_H / 2) * MAP3D_SCALE;
 }
 
-// A flat ground piece (lawn, path) lying at height y, coloured from a CSS variable.
-function map3dFlat(THREE, geometry, name, fallback, y) {
-    geometry.rotateX(-Math.PI / 2);
-    const mesh = new THREE.Mesh(geometry, map3dTint(new THREE.MeshStandardMaterial({ roughness: 1 }), name, fallback));
-    mesh.position.y = y;
-    mesh.receiveShadow = true;
-    return mesh;
+// The colour of a place's walls: its room status, or plain for a place without one.
+function map3dColor(place) {
+    const state = mapState[place.key];
+    return map3dVar(state ? "--fm-" + state.status : "--m3d-wall", "#8792a6");
 }
 
-const MAP3D_LABEL_FONT = "600 30px 'Source Sans 3', system-ui, sans-serif";
-
-// A text label drawn on a canvas and used as a sprite above a building.
-function map3dLabel(THREE, text) {
-    const canvas = document.createElement("canvas");
-    const ctx = canvas.getContext("2d");
-    ctx.font = MAP3D_LABEL_FONT;
-    canvas.width = Math.ceil(ctx.measureText(text).width) + 36;
-    canvas.height = 52;
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true }));
-    sprite.scale.set(canvas.width / 2.6, 52 / 2.6, 1);
-    sprite.userData.label = text;
-    map3dDrawLabel(sprite);
-    return sprite;
-}
-
-// Paints a label's pill and text in the current theme's colours.
-function map3dDrawLabel(sprite) {
-    const canvas = sprite.material.map.image;
-    const ctx = canvas.getContext("2d");
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = map3dVar("--m3d-label-bg", "rgba(255, 255, 255, .92)");
-    ctx.beginPath();
-    ctx.roundRect(0, 0, canvas.width, 52, 26);
-    ctx.fill();
-    ctx.font = MAP3D_LABEL_FONT;
-    ctx.fillStyle = map3dVar("--m3d-label-ink", "#2b1a1d");
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(sprite.userData.label, canvas.width / 2, 27);
-    sprite.material.map.needsUpdate = true;
-}
-
-// Creates the sky, lights, ground, field, roads and paths.
+// Creates the sky and the lights.
 function map3dScene(THREE) {
     const scene = new THREE.Scene();
     const sky = new THREE.Color(map3dVar("--wa-sky-2", "#e8f6fb"));
@@ -120,166 +81,85 @@ function map3dScene(THREE) {
 
     const ambient = new THREE.HemisphereLight();
     map3dTint(ambient, "--m3d-sky-light", "#ffffff");
-    map3dTint(ambient, "--fm-grass", "#86c86a", "groundColor");
-    map3dLevel(ambient, "intensity", 1.5, 1.05);
+    map3dTint(ambient, "--m3d-grass", "#86c86a", "groundColor");
+    map3dLevel(ambient, "intensity", 1.7, 1.05);
     scene.add(ambient);
-    // Daylight sun in light mode, a cool dimmer moon in dark mode.
+    // Daylight sun in light mode, a cool dimmer moon in dark mode. It stands in front, so the coloured walls are lit.
     const sun = new THREE.DirectionalLight();
     map3dTint(sun, "--m3d-sun", "#ffffff");
-    map3dLevel(sun, "intensity", 2.4, 1.35);
+    map3dLevel(sun, "intensity", 1.9, 1.2);
     sun.position.set(-360, 620, 300);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -580, right: 580, top: 420, bottom: -420, near: 100, far: 1500 });
     sun.shadow.bias = -0.0005;
     scene.add(sun);
-
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1000, 14, 640), map3dTint(new THREE.MeshStandardMaterial({ roughness: 1 }), "--fm-grass", "#86c86a"));
-    base.position.y = -7;
-    base.receiveShadow = true;
-    scene.add(base);
-
-    [[110, 40, 90, 38], [900, 440, 110, 90], [660, 170, 120, 26], [60, 470, 70, 40]].forEach(function (p) {
-        const patch = map3dFlat(THREE, new THREE.CircleGeometry(1, 40), "--fm-patch", "#9ad57c", 0.15);
-        patch.scale.set(p[2], 1, p[3]);
-        patch.position.set(p[0] - 500, 0.15, p[1] - 250);
-        scene.add(patch);
-    });
-
-    const ring = map3dRoundRect(THREE, 162.5, 190.5, 605, 185, 69.5);
-    ring.holes.push(map3dRoundRect(THREE, 177.5, 205.5, 575, 155, 54.5, new THREE.Path()));
-    scene.add(map3dFlat(THREE, new THREE.ShapeGeometry(ring, 16), "--fm-road", "#2f8a57", 0.5));
-    scene.add(map3dFlat(THREE, new THREE.ShapeGeometry(map3dRoundRect(THREE, 200, 218, 530, 130, 40), 16), "--fm-field", "#a8dd8a", 0.35));
-
-    [[142, 282.5, 28, 15], [760, 242.5, 30, 15], [636.5, 140, 15, 60]].forEach(function (c) {
-        const path = map3dFlat(THREE, new THREE.PlaneGeometry(c[2], c[3]), "--fm-road", "#2f8a57", 0.5);
-        path.position.set(c[0] + c[2] / 2 - 500, 0.5, c[1] + c[3] / 2 - 250);
-        scene.add(path);
-    });
-
-    const toLine = function (shape, y) {
-        return shape.getPoints(24).map(function (p) { return new THREE.Vector3(p.x, y, -p.y); });
-    };
-    const dash = new THREE.LineLoop(
-        new THREE.BufferGeometry().setFromPoints(toLine(map3dRoundRect(THREE, 170, 198, 590, 170, 62), 0.7)),
-        map3dTint(new THREE.LineDashedMaterial({ dashSize: 10, gapSize: 9 }), "--fm-road-line", "#bfe8a6")
-    );
-    dash.computeLineDistances();
-    scene.add(dash);
-    scene.add(new THREE.LineLoop(
-        new THREE.BufferGeometry().setFromPoints(toLine(map3dRoundRect(THREE, 222, 232, 486, 102, 30), 0.55)),
-        map3dLevel(new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true }), "opacity", 0.85, 0.45)
-    ));
-
-    const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.6, 2, 8, 6), map3dTint(new THREE.MeshStandardMaterial(), "--fm-trunk", "#6b4a2b"), MAP_TREES.length);
-    const leaves = new THREE.InstancedMesh(new THREE.ConeGeometry(9, 24, 7), map3dTint(new THREE.MeshStandardMaterial({ roughness: 0.9 }), "--fm-leaf", "#2c7a47"), MAP_TREES.length);
-    const matrix = new THREE.Matrix4();
-    MAP_TREES.forEach(function (spot, i) {
-        const s = 0.85 + ((i * 37) % 10) / 30;
-        matrix.makeScale(s, s, s).setPosition(spot[0] - 500, 4 * s, spot[1] - 250);
-        trunks.setMatrixAt(i, matrix);
-        matrix.makeScale(s, s, s).setPosition(spot[0] - 500, 18 * s, spot[1] - 250);
-        leaves.setMatrixAt(i, matrix);
-    });
-    trunks.castShadow = leaves.castShadow = true;
-    scene.add(trunks, leaves);
-
     return scene;
 }
 
-// Creates one block per map area, with windows, a door on its entrance side and a name label.
-function map3dBuildings(THREE, scene) {
-    const rooms = {};
-    const windowGeo = new THREE.BoxGeometry(1, 1, 1);
-    // Windows are dark glass by day and lit from inside at night.
-    const windowMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.3 });
-    map3dTint(windowMat, "--m3d-window", "#2c3946");
-    map3dTint(windowMat, "--m3d-window-glow", "#000000", "emissive");
-    map3dLevel(windowMat, "emissiveIntensity", 0, 0.6);
-    const doorMat = map3dTint(new THREE.MeshStandardMaterial({ roughness: 0.8 }), "--m3d-door", "#3a2a24");
-    const roofColor = 0xf1ebe6;
-    const matrix = new THREE.Matrix4();
+// A building: its outline raised, with the part of the picture that it covers as its roof.
+function map3dBlock(THREE, corners, roof, wall) {
+    const shape = new THREE.Shape(corners.map(function (corner) { return new THREE.Vector2(map3dX(corner[0]), -map3dZ(corner[1])); }));
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth: MAP3D_HEIGHT, bevelEnabled: false }).rotateX(-Math.PI / 2);
+    const at = geometry.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+        geometry.attributes.uv.setXY(i, at.getX(i) / 1000 + 0.5, 0.5 - at.getZ(i) / (MAP_H * MAP3D_SCALE));
+    }
+    const block = new THREE.Mesh(geometry, [roof, wall]);
+    block.castShadow = block.receiveShadow = true;
+    return block;
+}
 
-    MAP_AREAS.forEach(function (area) {
-        const h = MAP3D_HEIGHT[area.building] || MAP3D_DEFAULT_HEIGHT;
-        const w = area.w - 3;
-        const d = area.h - 3;
-        const group = new THREE.Group();
-        group.position.set(area.x + area.w / 2 - 500, 0, area.y + area.h / 2 - 250);
+// A line around a place, thick enough to see from any side. It shows while the place is selected.
+function map3dOutline(THREE, place) {
+    const outline = new THREE.Group();
+    const bar = new THREE.BoxGeometry(1, 1, 1);
+    const paint = map3dTint(new THREE.MeshBasicMaterial(), "--accent-bright", "#f9c74f");
+    const y = place.ground ? 1 : MAP3D_HEIGHT;
+    const points = placeCorners(place).map(function (corner) { return new THREE.Vector3(map3dX(corner[0]), y, map3dZ(corner[1])); });
 
-        const mat = new THREE.MeshStandardMaterial({ color: map3dVar("--fm-closed", "#8792a6"), roughness: 0.75 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-        body.position.y = h / 2;
-        body.castShadow = body.receiveShadow = true;
-        body.userData.key = area.key;
-        group.add(body);
+    points.forEach(function (from, i) {
+        const to = points[(i + 1) % points.length];
+        const edge = new THREE.Mesh(bar, paint);
+        edge.position.lerpVectors(from, to, 0.5);
+        edge.lookAt(to);
+        edge.scale.set(4, 4, from.distanceTo(to) + 4);
+        outline.add(edge);
+    });
+    outline.visible = false;
+    return outline;
+}
 
-        const roofMat = new THREE.MeshStandardMaterial({ color: roofColor, roughness: 0.85 });
-        let top = h + 3;
-        let roof;
-        if (area.key === "gym") {
-            const profile = new THREE.Shape([new THREE.Vector2(-w / 2 - 4, 0), new THREE.Vector2(w / 2 + 4, 0), new THREE.Vector2(0, 24)]);
-            const geo = new THREE.ExtrudeGeometry(profile, { depth: d + 8, bevelEnabled: false });
-            geo.translate(0, h, -(d + 8) / 2);
-            roof = new THREE.Mesh(geo, roofMat);
-            top = h + 24;
-        } else {
-            roof = new THREE.Mesh(new THREE.BoxGeometry(w + 4, 3, d + 4), roofMat);
-            roof.position.y = h + 1.5;
+// Lays the picture down as the ground and raises every building on it. Returns the parts that change later: the
+// ground, and for each place its outline and (for buildings) body, roof and wall.
+function map3dCampus(THREE, scene, picture) {
+    const paper = new THREE.MeshStandardMaterial({ map: picture, roughness: 1 });
+    const grass = map3dTint(new THREE.MeshStandardMaterial({ roughness: 1 }), "--m3d-grass", "#86c86a");
+    const plain = map3dTint(new THREE.MeshStandardMaterial({ roughness: 0.8 }), "--m3d-wall", "#e9dccb");
+    const places = {};
+
+    // The third side of a box is its top.
+    const ground = new THREE.Mesh(new THREE.BoxGeometry(1000, 14, MAP_H * MAP3D_SCALE), [grass, grass, paper, grass, grass, grass]);
+    ground.position.y = -7;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    MAP3D_UNNAMED.forEach(function (corners) { scene.add(map3dBlock(THREE, corners, paper, plain)); });
+
+    MAP_PLACES.forEach(function (place) {
+        const part = { outline: map3dOutline(THREE, place) };
+        scene.add(part.outline);
+        if (!place.ground) {
+            part.roof = paper.clone();
+            part.wall = new THREE.MeshStandardMaterial({ roughness: 0.75 });
+            part.body = map3dBlock(THREE, placeCorners(place), part.roof, part.wall);
+            part.body.userData.key = place.key;
+            scene.add(part.body);
         }
-        roof.castShadow = roof.receiveShadow = true;
-        group.add(roof);
-
-        const extras = [roof];
-        if (area.key === "library" || area.key === "industrial") {
-            const upper = new THREE.Mesh(new THREE.BoxGeometry(w * 0.5, 9, d * 0.55), roofMat);
-            upper.position.y = h + 7.5;
-            upper.castShadow = true;
-            group.add(upper);
-            extras.push(upper);
-            top = h + 12;
-        }
-
-        const floors = Math.max(1, Math.floor((h - 6) / 13));
-        const faces = /Wing/.test(area.building) ? ["n", "s"] : ["n", "s", "e", "w"];
-        const spots = [];
-        faces.forEach(function (face) {
-            const along = face === "n" || face === "s" ? w : d;
-            const count = Math.max(1, Math.floor((along - 10) / 16));
-            for (let f = 0; f < floors; f++) {
-                for (let i = 0; i < count; i++) {
-                    const t = (i + 0.5) / count * (along - 10) - (along - 10) / 2;
-                    const y = 9 + f * 13;
-                    if (face === "n") spots.push([t, y, -d / 2 - 0.4, 7, 8, 1]);
-                    if (face === "s") spots.push([t, y, d / 2 + 0.4, 7, 8, 1]);
-                    if (face === "e") spots.push([w / 2 + 0.4, y, t, 1, 8, 7]);
-                    if (face === "w") spots.push([-w / 2 - 0.4, y, t, 1, 8, 7]);
-                }
-            }
-        });
-        const windows = new THREE.InstancedMesh(windowGeo, windowMat, spots.length);
-        spots.forEach(function (s, i) {
-            windows.setMatrixAt(i, matrix.makeScale(s[3], s[4], s[5]).setPosition(s[0], s[1], s[2]));
-        });
-        group.add(windows);
-
-        const side = MAP3D_ENTRANCE[area.building] || "s";
-        const door = new THREE.Mesh(new THREE.BoxGeometry(side === "e" || side === "w" ? 2 : 12, 13, side === "e" || side === "w" ? 12 : 2), doorMat);
-        door.position.set(side === "e" ? w / 2 : side === "w" ? -w / 2 : 0, 6.5, side === "s" ? d / 2 : side === "n" ? -d / 2 : 0);
-        const canopy = new THREE.Mesh(new THREE.BoxGeometry(side === "e" || side === "w" ? 8 : 20, 1.5, side === "e" || side === "w" ? 20 : 8), roofMat);
-        canopy.position.set(door.position.x + (side === "e" ? 4 : side === "w" ? -4 : 0), 15, door.position.z + (side === "s" ? 4 : side === "n" ? -4 : 0));
-        canopy.castShadow = true;
-        group.add(door, canopy);
-
-        const label = map3dLabel(THREE, area.name);
-        label.position.y = top + 12;
-        group.add(label);
-
-        scene.add(group);
-        rooms[area.key] = { area: area, group: group, body: body, mat: mat, extras: extras, windows: windows, door: door, canopy: canopy, label: label, h: h, w: w, d: d };
+        places[place.key] = part;
     });
 
-    return rooms;
+    return { ground: ground, places: places };
 }
 
 // Loads three.js, builds the scene, camera and controls, and starts listening for clicks, hovers and resizes.
@@ -289,9 +169,11 @@ async function map3dInit(stage) {
 
     let THREE;
     let OrbitControls;
+    let picture;
     try {
         THREE = await import("three");
         OrbitControls = (await import("three/addons/controls/OrbitControls.js")).OrbitControls;
+        picture = await new THREE.TextureLoader().loadAsync("assets/images/campus-map.jpg");
     } catch (error) {
         if (token === map3dToken) {
             mapFallback2d("The 3D map could not load, so the flat map is shown instead.");
@@ -313,26 +195,17 @@ async function map3dInit(stage) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    picture.colorSpace = THREE.SRGBColorSpace;
+    picture.anisotropy = renderer.capabilities.getMaxAnisotropy();  // keeps the printed names sharp at an angle
 
     const scene = map3dScene(THREE);
-    const rooms = map3dBuildings(THREE, scene);
+    const campus = map3dCampus(THREE, scene, picture);
     const camera = new THREE.PerspectiveCamera(35, 1, 5, 4000);
     camera.position.set(MAP3D_ISO[0], MAP3D_ISO[1], MAP3D_ISO[2]);
 
-    const pad = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), map3dTint(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6 }), "--accent-bright", "#f9c74f"));
-    pad.position.y = 0.9;
-    pad.visible = false;
-    scene.add(pad);
-
     stage.innerHTML = `
-        <div class="map3d-tools" role="group" aria-label="3D map view controls">
-            <button type="button" data-map3d="in" aria-label="Zoom in" title="Zoom in">+</button>
-            <button type="button" data-map3d="out" aria-label="Zoom out" title="Zoom out">&minus;</button>
-            <button type="button" data-map3d="top" aria-pressed="false" title="Top-down view">Top</button>
-            <button type="button" data-map3d="reset" title="Reset camera">Reset</button>
-        </div>
-        <div class="map3d-tip" hidden></div>
-        <p class="map3d-note">Building heights and details are illustrative. Positions follow the campus map.</p>
+        <svg class="map3d-pins" aria-hidden="true">${mapPins("")}</svg>
+        <p class="map3d-note">Drag to turn the view. The layout gives no building heights, so all are drawn the same.</p>
     `;
     stage.prepend(renderer.domElement);
 
@@ -347,9 +220,9 @@ async function map3dInit(stage) {
     controls.update();
 
     map3d = {
-        THREE: THREE, renderer: renderer, scene: scene, camera: camera, controls: controls, rooms: rooms, pad: pad,
-        stage: stage, tip: stage.querySelector(".map3d-tip"), raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(),
-        white: new THREE.Color(0xffffff), frame: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
+        THREE: THREE, renderer: renderer, scene: scene, camera: camera, controls: controls, ground: campus.ground, places: campus.places,
+        stage: stage, pins: stage.querySelectorAll(".map-pin"), raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(),
+        frame: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
         reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches
     };
 
@@ -365,7 +238,7 @@ async function map3dInit(stage) {
         renderer.setSize(width, height);
         camera.aspect = width / height;
         // Zoomed out enough that no corner of the campus is cut off; more so on narrow screens.
-        camera.zoom = Math.min(0.8, camera.aspect / 1.6);
+        camera.zoom = Math.min(1, camera.aspect / 1.75);
         camera.updateProjectionMatrix();
         map3dRequest();
     });
@@ -377,7 +250,7 @@ async function map3dInit(stage) {
 
     const canvas = renderer.domElement;
     canvas.addEventListener("pointermove", map3dPointerMove);
-    canvas.addEventListener("pointerleave", function () { map3dHover("", null); });
+    canvas.addEventListener("pointerleave", function () { map3dHover(""); });
     canvas.addEventListener("pointerdown", function (event) { map3d.down = { x: event.clientX, y: event.clientY }; });
     canvas.addEventListener("pointerup", function (event) {
         const down = map3d.down;
@@ -385,14 +258,8 @@ async function map3dInit(stage) {
         if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) < 6) {
             const key = map3dPick(event);
             if (key) {
-                showMapPanel(key);
+                selectPlace(key, true);
             }
-        }
-    });
-    stage.addEventListener("click", function (event) {
-        const tool = event.target.closest("[data-map3d]");
-        if (tool) {
-            map3dTool(tool.dataset.map3d);
         }
     });
     stage.addEventListener("keydown", function (event) {
@@ -406,6 +273,7 @@ async function map3dInit(stage) {
         }
     });
 
+    mapPaint();
     mapApplyFilter();
     if (selectedArea) {
         map3dSelect(selectedArea);
@@ -458,6 +326,32 @@ function map3dFrame() {
 
     m.controls.update();
     m.renderer.render(m.scene, m.camera);
+    map3dPlacePins();
+}
+
+// Puts each marker over its place in the drawn scene, and the name over the one pointed at or selected.
+function map3dPlacePins() {
+    const m = map3d;
+    const width = m.stage.clientWidth;
+    const height = m.stage.clientHeight;
+    const named = findPlace(m.hover || selectedArea);
+    if (!width) {
+        return;  // the flat map is open
+    }
+    MAP_PLACES.forEach(function (place, i) {
+        const spot = new m.THREE.Vector3(map3dX(place.pin[0]), place.ground ? 0 : MAP3D_HEIGHT, map3dZ(place.pin[1])).project(m.camera);
+        const behind = spot.z > 1;  // behind the camera, where it would be drawn upside down
+        const x = behind ? -99 : (spot.x + 1) / 2 * width;
+        const y = behind ? -99 : (1 - spot.y) / 2 * height;
+        m.pins[i].style.setProperty("--x", x + "px");
+        m.pins[i].style.setProperty("--y", y + "px");
+        if (place === named) {
+            mapShowTip(place, x, y);
+        }
+    });
+    if (!named) {
+        mapShowTip(null);
+    }
 }
 
 const MAP3D_FADE_MS = 450;
@@ -487,8 +381,8 @@ function map3dSnapshot(scene) {
     });
 }
 
-// Recolours the scene for the current light/dark theme: sky, fog, lights, ground, trees, windows, labels and
-// building statuses. With animate, colours fade from the old theme to the new one (instantly for reduced motion).
+// Recolours the scene for the current light/dark theme: sky, fog, lights, ground and building statuses.
+// With animate, colours fade from the old theme to the new one (instantly for reduced motion).
 function map3dTheme(animate) {
     const m = map3d;
     if (!m) {
@@ -511,9 +405,6 @@ function map3dTheme(animate) {
                 target[key] = level[key][dark ? 1 : 0];
             });
         });
-        if (object.userData.label) {
-            map3dDrawLabel(object);
-        }
     });
     map3dPaint();
 
@@ -541,7 +432,7 @@ function map3dFly(pos, target) {
     map3dRequest();
 }
 
-// Toolbar buttons: zoom in, zoom out, reset view, and toggle top-down view.
+// The controls above the map: zoom in, zoom out, reset view, and toggle top-down view.
 function map3dTool(action) {
     const m = map3d;
     if (!m) {
@@ -549,134 +440,100 @@ function map3dTool(action) {
     }
     const V = m.THREE.Vector3;
     const offset = m.camera.position.clone().sub(m.controls.target);
-    const topButton = m.stage.querySelector('[data-map3d="top"]');
     m.focused = "";
 
     if (action === "in" || action === "out") {
         const length = Math.min(m.controls.maxDistance, Math.max(m.controls.minDistance, offset.length() * (action === "in" ? 0.72 : 1.38)));
         map3dFly(m.controls.target.clone().add(offset.setLength(length)), m.controls.target.clone());
-    } else if (action === "reset") {
-        topButton.setAttribute("aria-pressed", "false");
-        map3dFly(new V(MAP3D_ISO[0], MAP3D_ISO[1], MAP3D_ISO[2]), new V(0, 0, 0));
-    } else if (action === "top") {
-        const on = topButton.getAttribute("aria-pressed") !== "true";
-        topButton.setAttribute("aria-pressed", String(on));
-        const target = on ? new V(m.controls.target.x, 0, m.controls.target.z) : new V(0, 0, 0);
-        const view = on ? MAP3D_TOP : MAP3D_ISO;
-        map3dFly(target.clone().add(new V(view[0], view[1], view[2])), target);
+    } else {
+        const topButton = document.querySelector('[data-map-tool="top"]');
+        const top = action === "top" && topButton.getAttribute("aria-pressed") !== "true";
+        const view = top ? MAP3D_TOP : MAP3D_ISO;
+        topButton.setAttribute("aria-pressed", String(top));
+        map3dFly(new V(view[0], view[1], view[2]), new V(0, 0, 0));
     }
 }
 
-// Finds which building is under the pointer.
+// Finds which place is under the pointer. Open ground, such as the field, has nothing raised to hit, so it is found by
+// where the pointer meets the picture.
 function map3dPick(event) {
     const m = map3d;
     const rect = m.renderer.domElement.getBoundingClientRect();
     m.pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
     m.raycaster.setFromCamera(m.pointer, m.camera);
 
-    const bodies = Object.keys(m.rooms)
-        .filter(function (key) { return !m.hidden.has(key); })
-        .map(function (key) { return m.rooms[key].body; });
-    const hit = m.raycaster.intersectObjects(bodies, false)[0];
-    return hit ? hit.object.userData.key : "";
+    const bodies = Object.keys(m.places)
+        .filter(function (key) { return m.places[key].body && !m.hidden.has(key); })
+        .map(function (key) { return m.places[key].body; });
+    const hit = m.raycaster.intersectObjects(bodies.concat(m.ground), false)[0];
+    if (!hit || hit.object !== m.ground) {
+        return hit ? hit.object.userData.key : "";
+    }
+    const place = placeAt(hit.point.x / MAP3D_SCALE + MAP_W / 2, hit.point.z / MAP3D_SCALE + MAP_H / 2, 0, 0);
+    return place && place.ground ? place.key : "";
 }
 
-// Highlights the building under the pointer.
+// Highlights the place under the pointer.
 function map3dPointerMove(event) {
-    if (event.buttons) {
-        map3dHover("", null);
-        return;
-    }
-    map3dHover(map3dPick(event), event);
+    map3dHover(event.buttons ? "" : map3dPick(event));
 }
 
-// Shows or hides the hover tooltip for a building.
-function map3dHover(key, event) {
-    const m = map3d;
-    if (!m) {
-        return;
-    }
-    if (key !== m.hover) {
-        m.hover = key;
-        m.renderer.domElement.style.cursor = key ? "pointer" : "";
+// Remembers the place under the pointer, for its highlight and its name.
+function map3dHover(key) {
+    if (map3d && key !== map3d.hover) {
+        map3d.hover = key;
+        map3d.renderer.domElement.style.cursor = key ? "pointer" : "";
         map3dPaint();
     }
-    if (!key || !event) {
-        m.tip.hidden = true;
-        return;
-    }
-    const room = m.rooms[key];
-    const state = mapState[key];
-    const rect = m.stage.getBoundingClientRect();
-    m.tip.textContent = room.area.name + " · " + room.area.building + (state ? " · " + MAP_STATUS_TEXT[state.status] : "");
-    m.tip.style.left = (event.clientX - rect.left + 14) + "px";
-    m.tip.style.top = (event.clientY - rect.top + 14) + "px";
-    m.tip.hidden = false;
 }
 
-// Recolours buildings from their status, selection and filter state.
+// Recolours the places from their status, selection and filter state.
 function map3dPaint() {
     const m = map3d;
     if (!m) {
         return;
     }
-    const colors = {
-        free: map3dVar("--fm-free", "#1f78d1"),
-        busy: map3dVar("--fm-busy", "#e2453c"),
-        suspended: map3dVar("--fm-suspended", "#b52b38"),
-        closed: map3dVar("--fm-closed", "#8792a6"),
-        missing: map3dVar("--fm-missing", "#7b3fa0")
-    };
-    const roofMix = m.white.clone().set(map3dVar("--m3d-roof-mix", "#ffffff"));
+    MAP_PLACES.forEach(function (place) {
+        const part = m.places[place.key];
+        const dim = m.hidden.has(place.key);
 
-    Object.keys(m.rooms).forEach(function (key) {
-        const room = m.rooms[key];
-        const state = mapState[key];
-        const dim = m.hidden.has(key);
-        room.mat.color.set(colors[state ? state.status : "closed"]);
-        room.extras[0].material.color.set(room.mat.color).lerp(roofMix, 0.5);
-        room.mat.emissive.set(key === selectedArea || key === m.hover ? "#ffffff" : "#000000");
-        room.mat.emissiveIntensity = key === selectedArea ? 0.2 : 0.1;
-        [room.mat].concat(room.extras.map(function (mesh) { return mesh.material; })).forEach(function (material) {
-            material.transparent = dim;
-            material.opacity = dim ? 0.2 : 1;
-            material.depthWrite = !dim;
+        part.outline.visible = place.key === selectedArea;
+        if (!part.body) {
+            return;
+        }
+        part.wall.color.set(map3dColor(place));
+        [part.wall, part.roof].forEach(function (material) {
+            material.emissive.set(place.key === m.hover ? "#ffffff" : "#000000");
+            material.emissiveIntensity = 0.08;
+            if (material.transparent !== dim) {
+                material.transparent = dim;
+                material.opacity = dim ? 0.2 : 1;
+                material.depthWrite = !dim;
+                material.needsUpdate = true;
+            }
         });
-        room.body.castShadow = !dim;
-        room.windows.visible = room.door.visible = room.canopy.visible = room.label.visible = !dim;
+        part.body.castShadow = !dim;
     });
-
-    const selected = m.rooms[selectedArea];
-    m.pad.visible = Boolean(selected);
-    if (selected) {
-        m.pad.position.x = selected.group.position.x;
-        m.pad.position.z = selected.group.position.z;
-        m.pad.scale.set(selected.w + 16, 1, selected.d + 16);
-    }
     map3dRequest();
 }
 
-// Selects a building and turns the camera toward it.
+// Turns the camera toward the selected place.
 function map3dSelect(key) {
     const m = map3d;
-    if (!m || !m.rooms[key]) {
-        return;
-    }
-    map3dPaint();
-    if (m.focused === key) {
+    const place = findPlace(key);
+    if (!m || !place || m.focused === key) {
         return;
     }
     m.focused = key;
 
-    const room = m.rooms[key];
-    const target = room.group.position.clone();
-    target.y = room.h / 2;
+    const box = placeBox(place);
+    const target = new m.THREE.Vector3(map3dX(box.x + box.w / 2), 0, map3dZ(box.y + box.h / 2));
     const offset = m.camera.position.clone().sub(m.controls.target);
-    offset.setLength(Math.max(room.w, room.d) * 2.2 + 220);
+    offset.setLength(Math.max(box.w, box.h) * MAP3D_SCALE * 2.2 + 220);
     map3dFly(target.clone().add(offset), target);
 }
 
-// Dims buildings hidden by the map filters.
+// Fades the places that the filters leave out.
 function map3dFilter(hiddenKeys) {
     if (map3d) {
         map3d.hidden = new Set(hiddenKeys);

@@ -998,18 +998,43 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
 /* ================================================================== */
 /* Campus map */
 /* ================================================================== */
-/* Colours of the room statuses and of the 3D map, light and dark. */
+/* Colours of the drawn campus map, flat and 3D, light and dark. The first five are the room statuses. */
 :root {
     --fm-free: #1f78d1;
     --fm-busy: #e2453c;
     --fm-suspended: #b52b38;
     --fm-closed: #8792a6;
     --fm-missing: #7b3fa0;
+    --fm-plain: #e9b98f;
+    --fm-shade: #7a3b14;
+    --fm-wall: #fbf1e2;
+    --fm-paper: #ffffff;
+    --fm-ink: #3b2a6b;
+    --fm-ground-ink: #3b2a6b;
+    --fm-grass: #86c86a;
+    --fm-patch: #9ad57c;
+    --fm-under: #6fb45a;
+    --fm-field: #a8dd8a;
+    --fm-mown: #9bd57c;
+    --fm-field-line: rgba(255, 255, 255, .85);
+    --fm-path: #f1e3c8;
+    --fm-path-edge: #cbb48a;
+    --fm-lot: #e4d1ab;
+    --fm-paving: #dedbd4;
+    --fm-paving-line: #c8c4ba;
+    --fm-road: #8d949c;
+    --fm-leaf: #2c7a47;
+    --fm-leaf-mid: #429a54;
+    --fm-leaf-light: #74c062;
+    --fm-trunk: #6b4a2b;
+    --fm-wood: #a9763f;
+    --fm-shadow: rgba(20, 50, 30, .28);
     /* 3D campus map (campus-map-3d.js): daylight */
-    --m3d-grass: #86c86a;
-    --m3d-wall: #e9dccb;
     --m3d-sky-light: #ffffff;
     --m3d-sun: #ffffff;
+    --m3d-window: #2c3946;
+    --m3d-window-glow: #000000;
+    --m3d-door: #3a2a24;
 }
 
 :root[data-theme="dark"] {
@@ -1018,11 +1043,36 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
     --fm-suspended: #ff9d5c;
     --fm-closed: #5c667a;
     --fm-missing: #9a5cc4;
+    --fm-plain: #cda384;
+    --fm-shade: #2a1220;
+    --fm-wall: #cfc3b8;
+    --fm-paper: #f3f1fb;
+    --fm-ink: #2d2150;
+    --fm-ground-ink: #e6e1f4;
+    --fm-grass: #1e4a33;
+    --fm-patch: #24573c;
+    --fm-under: #173c29;
+    --fm-field: #2a6545;
+    --fm-mown: #265d3f;
+    --fm-field-line: rgba(220, 240, 225, .45);
+    --fm-path: #5d6b5a;
+    --fm-path-edge: #3d4a3d;
+    --fm-lot: #4d5a4b;
+    --fm-paving: #4f5a5a;
+    --fm-paving-line: #434d4d;
+    --fm-road: #2a3136;
+    --fm-leaf: #123424;
+    --fm-leaf-mid: #1f5537;
+    --fm-leaf-light: #357a4e;
+    --fm-trunk: #8a6a48;
+    --fm-wood: #a07c52;
+    --fm-shadow: rgba(0, 0, 0, .4);
     /* 3D campus map: night, with moonlight */
-    --m3d-grass: #1e4a33;
-    --m3d-wall: #b9ad9f;
     --m3d-sky-light: #b4c0d8;
     --m3d-sun: #e8ecff;
+    --m3d-window: #1c2633;
+    --m3d-window-glow: #ffc861;
+    --m3d-door: #2a1e1a;
 }
 
 @keyframes page-in {
@@ -1132,7 +1182,7 @@ input, textarea, select {
 /* ================================================================== */
 /* Campus map details */
 /* ================================================================== */
-/* The controls sit above the picture, so nothing covers it. */
+/* The controls sit above the map, so nothing covers it. */
 #map-wrap { container-type: inline-size; margin-top: var(--space-4); }
 .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
 .map-find { position: relative; flex: 1 1 200px; max-width: 360px; }
@@ -1145,43 +1195,69 @@ main .map-results button:is(:hover, :focus-visible) { background: var(--surface-
 main .map-tools button[aria-disabled="true"] { opacity: .45; cursor: default; }
 main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
 
-/* The picture keeps its own shape, 1315 by 736, at the full width of the page. When the details open beside it, it
-   gets narrower but not shorter, so nothing below it moves. */
+/* The map keeps the layout's own shape, 1315 by 736, at the full width of the page. When the details open beside it, it
+   gets narrower but not shorter, so nothing below it moves; the lawn fills the rest. */
 .map-stage {
     position: relative;
     height: calc(100cqw * 736 / 1315);
     min-width: 0;
     overflow: hidden;
     border-radius: var(--radius);
-    background: var(--surface-2);
+    background: var(--fm-grass);
     scroll-margin-block: 76px var(--space-4);
 }
 #map-box { position: absolute; inset: 0; touch-action: pan-x pan-y; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-.map-stage:not([data-state="ready"]) #map-box { visibility: hidden; }
 .is-zoomed #map-box { cursor: grab; touch-action: none; }
 .is-zoomed #map-box:active { cursor: grabbing; }
 .map-stage #map-box.is-over { cursor: pointer; }
 .campus-map { display: block; width: 100%; height: 100%; }
 
-.map-shade { fill: rgba(10, 14, 20, .42); }
+/* The colour of a room's status, on its roof and its marker: the same in light and dark mode, dark enough for white names
+   and signs. */
+:is(.map-building, .map-pin, .map-key, .map-name).free { --status: #1f78d1; }
+:is(.map-building, .map-pin, .map-key, .map-name).busy { --status: #d3362d; }
+:is(.map-building, .map-pin, .map-key, .map-name).suspended { --status: #8f1d2a; }
+:is(.map-pin, .map-key, .map-name).closed { --status: #67738a; }
+:is(.map-pin, .map-key, .map-name).missing { --status: #7b3fa0; }
+
+/* Buildings seen from above: rooms in the colour of their status, other places plain. */
+.fm-shadow { fill: var(--fm-shadow); }
+.map-building .shape { fill: var(--status, var(--fm-plain)); stroke: var(--fm-paper); stroke-width: 5; stroke-linejoin: round; paint-order: stroke; transition: fill .2s; }
+.map-building.closed .shape { fill: url(#fm-hatch); }
+.map-building.missing .shape { fill: url(#fm-dots); }
+.fm-hatch-base { fill: #67738a; }
+.fm-hatch-line { fill: #8590a4; }
+.fm-dots-base { fill: #7b3fa0; }
+.fm-dots-dot { fill: #a97cc6; }
+.fm-side { fill: #fff; stroke: rgba(255, 255, 255, .45); stroke-width: 1.2; stroke-linejoin: round; }
+.fm-side.is-shade { fill: var(--fm-shade); }
+.map-building:is(.free, .busy, .suspended, .closed, .missing) .fm-side.is-shade { fill: #0a1030; }
+/* Trees: a third as they are, a third a little yellower and a third a little bluer. */
+.fm-leaf { fill: var(--fm-leaf); }
+.fm-leaf-mid { fill: color-mix(in srgb, var(--fm-leaf-mid) 84%, var(--tint, var(--fm-leaf-mid))); }
+.fm-leaf-light { fill: color-mix(in srgb, var(--fm-leaf-light) 84%, var(--tint, var(--fm-leaf-light))); }
+.fm-tree-1 { --tint: #b9c11f; }
+.fm-tree-2 { --tint: #10776d; }
+
+/* Names on the drawing: white on a status colour, dark on a plain roof or a path. */
+.map-label { fill: var(--fm-ink); stroke: var(--fm-plain); stroke-width: 2; stroke-linejoin: round; paint-order: stroke; font-family: var(--sans); font-weight: 700; letter-spacing: .03em; text-anchor: middle; dominant-baseline: central; }
+.map-building:is(.free, .busy, .suspended, .closed, .missing) .map-label { fill: #fff; stroke: rgba(0, 0, 0, .45); stroke-width: 2; }
+.map-open .map-label { fill: var(--fm-ground-ink); stroke: none; }
+.map-open[data-area="field"] .map-label { letter-spacing: .22em; }
+.map-label.is-tiny { display: none; }
+.map-building.dim, .map-open.dim { opacity: .3; }
+
+.map-shade { fill: rgba(10, 24, 18, .4); }
 .map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .map-outline.is-selected { fill: none; stroke: var(--accent-bright); stroke-width: 4; }
 
-/* A marker: a room's status by colour and sign, or white with a dot for a place without one. It lies on the picture,
-   which is the same in light and dark mode, so its colours are too. */
+/* A marker: a room's status by colour and sign, or a smaller plain dot for a place without one. */
 .map-pin { transform: translate(var(--x), var(--y)) scale(var(--k)); outline: none; }
 .map-key { flex: none; width: 20px; height: 20px; }
-:is(.map-pin, .map-key) { --pin: #fff; --ring: #33282a; --sign: #33282a; }
-:is(.map-pin, .map-key) circle { fill: var(--pin); stroke: var(--ring); stroke-width: 2; }
-:is(.map-pin, .map-key) path { fill: none; stroke: var(--sign); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
-:is(.map-pin, .map-key):is(.free, .busy, .suspended, .closed, .missing) { --ring: #fff; --sign: #fff; }
-:is(.map-pin, .map-key):is(.free, .busy, .suspended, .closed, .missing) path { stroke-width: 2.6; }
-:is(.map-pin, .map-key).free { --pin: #1f78d1; }
-:is(.map-pin, .map-key).busy { --pin: #d3362d; }
-:is(.map-pin, .map-key).suspended { --pin: #8f1d2a; }
-:is(.map-pin, .map-key).closed { --pin: #67738a; }
-:is(.map-pin, .map-key).missing { --pin: #7b3fa0; }
-.map-pin.dim { opacity: .25; }
+:is(.map-pin, .map-key, .map-name) circle { fill: var(--status, #3b2a6b); stroke: #fff; stroke-width: 2; }
+:is(.map-pin, .map-key, .map-name):not(.free, .busy, .suspended, .closed, .missing) circle { transform: scale(.66); stroke-width: 3; }
+.map-sign { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+:is(.map-pin, .map-name).dim { opacity: .25; }
 .map-pin:is(.selected, :focus-visible) circle { stroke: var(--accent-bright); stroke-width: 5; }
 
 /* A place's name, above its marker. */
@@ -1200,13 +1276,9 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 }
 .map-tip.is-below { transform: translate(-50%, 16px); }
 
-/* While the picture loads, or if it cannot. */
-.map-note { position: absolute; inset: 0; display: none; place-content: center; justify-items: center; gap: var(--space-2); margin: 0; padding: var(--space-4); color: var(--muted); text-align: center; }
-[data-state="loading"] > .map-note.is-loading, [data-state="error"] > .map-note.is-error { display: grid; }
-
 .map-legend { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .map-legend li { display: flex; align-items: center; gap: 6px; }
-.map-key-selected { flex: none; width: 18px; height: 18px; border: 3px solid var(--accent-bright); border-radius: 4px; outline: 1px solid rgba(0, 0, 0, .35); background: #c4622f; }
+.map-key-selected { flex: none; width: 18px; height: 18px; border: 3px solid var(--accent-bright); border-radius: 4px; outline: 1px solid rgba(0, 0, 0, .35); background: var(--fm-plain); }
 #map-wrap > .hint { margin: var(--space-2) 0 0; }
 
 /* The selected place: under the map, or beside it on wide screens. */
@@ -1217,14 +1289,23 @@ main .panel.map-info { display: flex; flex-direction: column; margin: 0; padding
 #map-panel { flex: 1; min-height: 0; padding: var(--space-4); overflow-y: auto; }
 #map-panel h4 { margin: var(--space-3) 0 var(--space-2); }
 
-/* The 3D view takes the picture's place. */
+/* The 3D view takes the flat map's place. */
 #map-wrap[data-view="2d"] :is(.map3d, [data-map-tool="top"]),
-#map-wrap[data-view="3d"] :is(#map-box, .map-note, .map-how) { display: none; }
-#map-wrap[data-view="3d"] .map-stage { min-height: min(420px, 70vh); }
+#map-wrap[data-view="3d"] :is(#map-box, .map-how) { display: none; }
+#map-wrap[data-view="3d"] .map-stage { min-height: min(340px, 70vh); }
 .map3d { position: absolute; inset: 0; background: var(--wa-sky-2); touch-action: none; }
 .map3d:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: -3px; }
 .map3d canvas { display: block; width: 100%; height: 100%; }
-.map3d-pins { --k: 1.05; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* A name standing over its place in 3D, on a stem where the names are close together. */
+.map3d-names { position: absolute; inset: 0; isolation: isolate; overflow: hidden; pointer-events: none; }
+.map-name { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px; background: var(--surface); box-shadow: 0 2px 6px rgba(10, 20, 15, .3); color: var(--text); font: 600 var(--text-xs)/18px var(--sans); white-space: nowrap; transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100%)); }
+.map-name::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px - var(--aside)); width: 2px; height: var(--stem); background: var(--surface); }
+.map-name svg { flex: none; width: 17px; height: 17px; }
+.map-name.is-small { padding: 1px; }
+.map-name.is-small b { display: none; }
+.map-name:not(.is-small, .free, .busy, .suspended, .closed, .missing) { padding-left: 8px; }
+.map-name:not(.is-small, .free, .busy, .suspended, .closed, .missing) svg { display: none; }
+.map-name b { font-weight: 600; }
 .map3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 400; }
 .map3d-note {
     position: absolute;
@@ -1284,7 +1365,6 @@ main .map-view button.ghost { min-height: 36px; min-width: 48px; border-color: t
 @media (max-width: 760px) {
     .map-find { flex: 1 1 0; max-width: none; }
     .map-tools { flex: 1 1 100%; margin: 0; }
-    .map3d-pins { --k: .7; }
     main .map-stage { width: calc(100% + 32px); max-width: none; height: calc((100cqw + 32px) * 736 / 1315); margin-inline: -16px; border-radius: 0; scroll-margin-bottom: 100px; }
     #map-name { scroll-margin-bottom: 130px; }
 }

@@ -1,7 +1,7 @@
 // campus-map.js: the Campus Map page: the map with its search and controls, the details of the selected place, and Room
 // Availability. Rooms show as free, occupied, suspended, closed to students, or not set up, for a chosen date and time.
-// The places are listed in campus-places.js. The map has two views: the official layout picture (campus-map-2d.js) and
-// a 3D view of it (campus-map-3d.js).
+// The places are listed in campus-places.js. The map is a drawing of the official layout (campus-scenery.js) with two
+// views: flat (campus-map-2d.js) and 3D (campus-map-3d.js).
 
 // Text for each room status.
 const MAP_STATUS_TEXT = {
@@ -67,7 +67,7 @@ async function renderMap() {
 
     content.innerHTML = `
         <h2>Campus Map</h2>
-        <p>Find a building or facility on the official campus layout. Rooms also show if they are free and what is scheduled there.</p>
+        <p>Find a building or facility on the campus. Rooms also show if they are free and what is scheduled there.</p>
 
         <section id="map-wrap" data-view="2d" aria-label="Campus map">
             <div class="map-bar">
@@ -91,11 +91,6 @@ async function renderMap() {
                 <div id="map-stage" class="map-stage">
                     <div id="map-box"></div>
                     <div id="map-tip" class="map-tip" hidden></div>
-                    <p class="map-note is-loading" role="status">Loading the campus map...</p>
-                    <div class="map-note is-error" role="alert">
-                        <p>The picture of the campus did not load. Check your connection.</p>
-                        <button type="button" class="ghost" data-map-retry>Try again</button>
-                    </div>
                     <div id="map3d" class="map3d" tabindex="0" role="group" aria-label="3D campus map. Drag to rotate, right-drag or two fingers to pan, scroll or pinch to zoom. Arrow keys pan, plus and minus zoom, R resets. Use the search above to pick a place with the keyboard."></div>
                 </div>
 
@@ -118,7 +113,7 @@ async function renderMap() {
                 <li>${mapMarkerIcon("")}Other place</li>
                 <li><i class="map-key-selected"></i>Selected</li>
             </ul>
-            <p class="hint">This is an illustrated map, not GPS, so marker positions are approximate. <span class="map-how">Zoom with the buttons, a pinch, or Ctrl and scroll, then drag to move around.</span></p>
+            <p class="hint">This map is a drawing based on the official campus layout, not GPS, so positions are approximate. <span class="map-how">Zoom with the buttons, a pinch, or Ctrl and scroll, then drag to move around.</span></p>
         </section>
 
         <section class="panel map-avail" aria-labelledby="map-avail-h">
@@ -180,7 +175,6 @@ async function renderMap() {
     document.querySelectorAll("[data-map-tool]").forEach(function (button) {
         button.addEventListener("click", function () { mapTool(button.dataset.mapTool); });
     });
-    document.querySelector("[data-map-retry]").addEventListener("click", drawMap);
     document.getElementById("map-close").addEventListener("click", closePlace);
     document.getElementById("map-wrap").addEventListener("keydown", function (event) {
         if (event.key === "Escape") {
@@ -199,7 +193,7 @@ async function renderMap() {
 // ======================================================================
 // Views and controls
 // ======================================================================
-// Switches between the official layout and the 3D view, which is only loaded when it is first opened.
+// Switches between the flat map and the 3D view, which is only loaded when it is first opened.
 function mapSetView(view) {
     const wrap = document.getElementById("map-wrap");
     if (!wrap) {
@@ -348,13 +342,14 @@ function mapApplyFilter() {
     const rooms = MAP_AREAS.filter(function (area) { return mapMatches(area); });
     const hidden = rooms.length === MAP_AREAS.length ? [] : MAP_PLACES
         .filter(function (place) { return rooms.indexOf(place) === -1; })
-        .map(function (place) { return place.key; });
+        .map(function (place) { return place.key; })
+        .concat("");  // the buildings without a name
 
     document.querySelectorAll("#map-chips .map-chip").forEach(function (chip) {
         chip.hidden = hidden.indexOf(chip.dataset.area) !== -1;
     });
-    document.querySelectorAll("#map-stage .map-pin").forEach(function (pin) {
-        pin.classList.toggle("dim", hidden.indexOf(pin.dataset.area) !== -1);
+    document.querySelectorAll("#map-stage [data-area]").forEach(function (part) {
+        part.classList.toggle("dim", hidden.indexOf(part.dataset.area) !== -1);
     });
 
     document.getElementById("map-none").hidden = rooms.length > 0;
@@ -576,7 +571,7 @@ function closePlace() {
     document.getElementById("map-info").hidden = true;
     mapShowState();
     mapResize();
-    const back = document.getElementById("map-wrap").dataset.view === "3d" ? "#map3d" : '#map-box [data-area="' + key + '"]';
+    const back = document.getElementById("map-wrap").dataset.view === "3d" ? "#map3d" : '#map-box .map-pin[data-area="' + key + '"]';
     document.querySelector(back).focus({ preventScroll: true });
 }
 

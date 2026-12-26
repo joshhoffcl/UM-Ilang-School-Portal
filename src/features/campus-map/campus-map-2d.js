@@ -1,19 +1,20 @@
-// campus-map-2d.js: the flat campus map: the official layout picture with a marker on every place it names
-// (campus-places.js). Zoom with the buttons, Ctrl + scroll or a pinch, and drag to move. Zooming only changes which part
-// of the picture shows, so the picture is never stretched.
+// campus-map-2d.js: the flat campus map: the official layout drawn from above (campus-scenery.js), with rooms coloured by
+// status and a marker on every place it names (campus-places.js). Zoom with the buttons, Ctrl + scroll or a pinch, and
+// drag to move. Zooming only changes which part of the drawing shows, so it is never stretched.
 
-const MAP_MAX_SCALE = 3;      // screen pixels per picture pixel; closer than this it is only blur
+const MAP_MAX_SCALE = 3;      // screen pixels per map unit; one room fills a phone's screen at this scale
 const MAP_TAP_REACH = 22;     // a tap this many screen pixels from a marker still counts as a tap on it
-const MAP_READABLE = 0.8;     // the scale at which the printed names can be read
+const MAP_READABLE = 0.8;     // the scale at which every name can be read
+const MAP_SMALLEST = 6.5;     // names under this many screen pixels are left out, as on a phone that shows the whole campus
 
-// What is showing: the picture point in the middle of the map, and the scale. mapFits: the whole picture is in view,
-// and stays in view when the map changes size.
+// What is showing: the map point in the middle, and the scale. mapFits: the whole map is in view, and stays in view when
+// it changes size.
 let mapCam = { x: MAP_W / 2, y: MAP_H / 2, scale: 0 };
 let mapFits = true;
 let mapFrame = 0;
 let mapHovered = null;        // the place under the mouse or the keyboard focus
 
-// The sign on each marker, so a status never depends on colour alone. Places without a status have a dot.
+// The sign on each marker, so a status never depends on colour alone. Places without a status have none.
 const MAP_SIGNS = {
     free: "M-4.5 .5l3 3 6-6.5",
     busy: "M-4.5 0h9",
@@ -24,7 +25,7 @@ const MAP_SIGNS = {
 
 // A marker's drawing, on the map, in the legend and beside search results.
 function mapMarker(status) {
-    return `<circle r="10"></circle><path d="${MAP_SIGNS[status] || "M0 0v.01"}"></path>`;
+    return `<circle r="10"></circle><path class="map-sign" d="${MAP_SIGNS[status] || ""}"></path>`;
 }
 
 // The same marker as a small picture of its own.
@@ -38,76 +39,138 @@ function mapTitle(place) {
     return place.label + (state ? ": " + MAP_STATUS_TEXT[state.status] : "");
 }
 
-// The markers of every place, for either view.
-function mapPins(attributes) {
+// The marker of every place.
+function mapPins() {
     return MAP_PLACES.map(function (place) {
-        return `<g class="map-pin" data-area="${place.key}" style="--x:${place.pin[0]}px;--y:${place.pin[1]}px" ${attributes}>${mapMarker("")}</g>`;
+        return `<g class="map-pin" data-area="${place.key}" style="--x:${place.pin[0]}px;--y:${place.pin[1]}px" tabindex="0" role="button">${mapMarker("")}</g>`;
     }).join("");
 }
 
 function mapOutline(place) {
-    return place ? "M" + placeCorners(place).map(function (corner) { return corner.join(" "); }).join("L") + "Z" : "";
+    return place ? mapLines(placeCorners(place)) : "";
 }
 
-// Draws the picture and the markers. Statuses are filled in by mapPaint() when they arrive.
-function drawMap() {
-    const stage = document.getElementById("map-stage");
-    const box = document.getElementById("map-box");
+function mapLines(points) {
+    return "M" + points.map(function (point) { return point.join(" "); }).join("L") + "Z";
+}
 
-    stage.dataset.state = "loading";
-    box.innerHTML = `
+// A place's name, in capitals as on the layout. Words that do not fit side by side go under each other.
+function mapName(place) {
+    const [x, y, size, turn] = place.text;
+    const name = place.label.toUpperCase();
+    const rows = turn || name.length * size * 0.62 < placeBox(place).w ? [name] : name.split(" ");
+
+    return `<text class="map-label" font-size="${size}" transform="translate(${x} ${y}) rotate(${turn || 0})">${rows.map(function (row, i) {
+        return `<tspan x="0" y="${(i - (rows.length - 1) / 2) * size * 1.08}">${safe(row)}</tspan>`;
+    }).join("")}</text>`;
+}
+
+// A building from above: its roof, then the light on each side of it, which comes from the top left as on the layout.
+function mapBuilding(key, faces) {
+    const place = findPlace(key);
+    return `<g class="map-building" data-area="${place ? key : ""}">
+        <path class="shape" d="${faces.map(mapLines).join("")}"></path>
+        ${faces.map(function (face) {
+            const x = face[1][0] - face[0][0];
+            const y = face[1][1] - face[0][1];
+            const light = (0.83 * x - 0.55 * y) / Math.hypot(x, y);
+            return `<path class="fm-side${light < 0 ? " is-shade" : ""}" d="${mapLines(face)}" fill-opacity="${(Math.abs(light) * 0.3).toFixed(2)}"></path>`;
+        }).join("")}
+        ${place ? mapName(place) : ""}
+    </g>`;
+}
+
+// A tree from above: three rings of leaves, lighter toward the light.
+function mapTree() {
+    const crown = "M" + Array.from({ length: 9 }, function (_, i) {
+        const turn = i / 9 * 2 * Math.PI;
+        return `${(0.86 * Math.cos(turn)).toFixed(3)} ${(0.86 * Math.sin(turn)).toFixed(3)}`;
+    }).join("A.35 .35 0 0 1 ") + "A.35 .35 0 0 1 .86 0Z";
+    return `<g id="fm-tree">
+        <path class="fm-leaf" d="${crown}"></path>
+        <path class="fm-leaf-mid" d="${crown}" transform="translate(-.08 -.1) scale(.78)"></path>
+        <path class="fm-leaf-light" d="${crown}" transform="translate(-.2 -.25) scale(.44)"></path>
+    </g>`;
+}
+
+// Draws the map and its markers. Statuses are filled in by mapPaint() when they arrive.
+function drawMap() {
+    const buildings = new Map();
+    MAP_ROOFS.forEach(function (roof, i) {
+        const key = roof.key || i;
+        buildings.set(key, (buildings.get(key) || []).concat(roofFaces(roof)));
+    });
+    const trees = MAP_BELTS.concat(MAP_LONE_TREES, mapBushes());
+    const outlines = MAP_ROOFS.flatMap(roofFaces).map(mapLines).join("");
+
+    document.getElementById("map-box").innerHTML = `
         <svg class="campus-map" role="group" aria-label="Places on the campus map">
-            <image width="${MAP_W}" height="${MAP_H}" aria-hidden="true"></image>
+            <defs>
+                <pattern id="fm-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect class="fm-hatch-base" width="10" height="10"></rect><rect class="fm-hatch-line" width="4" height="10"></rect>
+                </pattern>
+                <pattern id="fm-dots" width="9" height="9" patternUnits="userSpaceOnUse">
+                    <rect class="fm-dots-base" width="9" height="9"></rect><circle class="fm-dots-dot" cx="4.5" cy="4.5" r="1.8"></circle>
+                </pattern>
+                ${mapTree()}
+            </defs>
+            <g aria-hidden="true">
+                ${mapGround()}
+                <path class="fm-shadow" d="${outlines}${mapCircles(trees, -2)}" transform="translate(7 9)"></path>
+                ${Array.from(buildings, function (entry) { return mapBuilding(entry[0], entry[1]); }).join("")}
+                ${trees.map(function (tree, i) { return `<use href="#fm-tree" class="fm-tree-${i % 3}" transform="translate(${tree[0]} ${tree[1]}) scale(${tree[2]}) rotate(${i * 7 % 26 - 13})"></use>`; }).join("")}
+                ${MAP_PLACES.filter(function (place) { return place.ground; }).map(function (place) { return `<g class="map-open" data-area="${place.key}">${mapName(place)}</g>`; }).join("")}
+            </g>
             <path class="map-shade" fill-rule="evenodd"></path>
             <path class="map-outline"></path>
             <path class="map-outline is-selected"></path>
-            ${mapPins('tabindex="0" role="button"')}
+            <g id="map-pins">${mapPins()}</g>
         </svg>`;
-
-    const picture = box.querySelector("image");
-    picture.addEventListener("load", function () { stage.dataset.state = "ready"; });
-    picture.addEventListener("error", function () { stage.dataset.state = "error"; });
-    picture.setAttribute("href", "assets/images/campus-map.jpg");
 
     mapPaint();
     mapApplyFilter();
     mapResize();
 }
 
-// Shows each marker's status and which place is selected.
+// Shows each place's status, on the drawing and on its marker, and which place is selected.
 function mapPaint() {
     const box = document.getElementById("map-box");
     const selected = findPlace(selectedArea);
 
-    document.querySelectorAll("#map-stage .map-pin").forEach(function (pin) {
+    document.querySelectorAll("#map-stage [data-area]").forEach(function (part) {
+        const status = mapState[part.dataset.area] ? mapState[part.dataset.area].status : "";
+        const sign = part.querySelector(".map-sign");
+        Object.keys(MAP_STATUS_TEXT).forEach(function (key) { part.classList.toggle(key, key === status); });
+        if (sign) {
+            sign.setAttribute("d", MAP_SIGNS[status] || "");
+        }
+    });
+    box.querySelectorAll(".map-pin").forEach(function (pin) {
         const place = findPlace(pin.dataset.area);
-        const status = mapState[place.key] ? mapState[place.key].status : "";
-        Object.keys(MAP_STATUS_TEXT).forEach(function (key) { pin.classList.toggle(key, key === status); });
-        pin.querySelector("path").setAttribute("d", MAP_SIGNS[status] || "M0 0v.01");
         pin.classList.toggle("selected", place === selected);
         pin.setAttribute("aria-pressed", String(place === selected));
         pin.setAttribute("aria-label", mapTitle(place));
     });
     box.querySelector(".map-outline.is-selected").setAttribute("d", mapOutline(selected));
     // Everything but the selected place is shaded.
-    box.querySelector(".map-shade").setAttribute("d", selected ? `M0 0H${MAP_W}V${MAP_H}H0Z` + mapOutline(selected) : "");
+    box.querySelector(".map-shade").setAttribute("d", selected ? "M-1400-800H2715V1536H-1400Z" + mapOutline(selected) : "");
     mapTip();
 }
 
 // ======================================================================
-// What part of the picture shows
+// What part of the map shows
 // ======================================================================
 function mapSize() {
     const box = document.getElementById("map-box");
     return { w: box ? box.clientWidth : 0, h: box ? box.clientHeight : 0 };
 }
 
-// The scale at which the whole picture is in view; it never gets smaller than that.
+// The scale at which the whole map is in view; it never gets smaller than that.
 function mapFitScale(size) {
     return Math.min(size.w / MAP_W, size.h / MAP_H);
 }
 
-// Shows this part of the picture, kept inside its edges.
+// Shows this part of the map, kept inside its edges.
 function mapLook(cam) {
     const size = mapSize();
     if (!size.w) {
@@ -125,7 +188,10 @@ function mapLook(cam) {
     mapCam = { x: inside(cam.x, w, MAP_W), y: inside(cam.y, h, MAP_H), scale: scale };
     mapFits = scale < fit * 1.01;
     svg.setAttribute("viewBox", [mapCam.x - w / 2, mapCam.y - h / 2, w, h].join(" "));
-    svg.style.setProperty("--k", mapPinSize() / scale);
+    document.getElementById("map-pins").style.setProperty("--k", mapPinSize() / scale);
+    svg.querySelectorAll(".map-label").forEach(function (name) {
+        name.classList.toggle("is-tiny", name.getAttribute("font-size") * scale < MAP_SMALLEST);
+    });
     document.getElementById("map-stage").classList.toggle("is-zoomed", !mapFits);
     mapToolState("out", mapFits);
     mapToolState("reset", mapFits);
@@ -135,7 +201,7 @@ function mapLook(cam) {
 
 // Markers keep their size on screen at any zoom, and are smaller while a small screen shows the whole campus.
 function mapPinSize() {
-    return Math.min(1.1, Math.max(0.65, 0.4 + mapCam.scale));
+    return Math.min(0.95, Math.max(0.65, 0.4 + mapCam.scale));
 }
 
 // Marks a control as having nothing left to do. It keeps the keyboard focus, unlike a disabled button.
@@ -143,7 +209,7 @@ function mapToolState(name, off) {
     document.querySelector('[data-map-tool="' + name + '"]').setAttribute("aria-disabled", String(off));
 }
 
-// Moves to this part of the picture, at once when the device asks for less motion.
+// Moves to this part of the map, at once when the device asks for less motion.
 function mapGo(to) {
     const from = mapCam;
     const began = performance.now();
@@ -246,7 +312,7 @@ function mapShowTip(place, x, y) {
 // ======================================================================
 // Mouse, touch and keyboard
 // ======================================================================
-// The picture point under an event.
+// The map point under an event.
 function mapPoint(event) {
     const rect = document.getElementById("map-box").getBoundingClientRect();
     return {
@@ -261,7 +327,7 @@ function mapPlaceUnder(event, reach) {
     return placeAt(point.x, point.y, 11 * mapPinSize() / mapCam.scale, reach / mapCam.scale);
 }
 
-// Zooms by factor and keeps the picture point that was under "from" under "to".
+// Zooms by factor and keeps the map point that was under "from" under "to".
 function mapPull(from, to, factor) {
     const size = mapSize();
     const rect = document.getElementById("map-box").getBoundingClientRect();

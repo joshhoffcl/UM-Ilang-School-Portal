@@ -249,7 +249,7 @@ test("campus places: names as printed, each marker on its own place, and search"
     assert.equal(C.placeAt(55, 150, 0, 0).label, "Guard House");
     assert.equal(C.placeAt(100, 225, 0, 0).label, "Parking");
     assert.equal(C.placeAt(600, 700, 10, 20), null);
-    assert.equal(C.placeAt(1034, 560, 5, 60).label, "Atis");
+    assert.equal(C.placeAt(1020, 553, 5, 60).label, "Atis");
 
     const found = function (typed) { return C.findPlaces(typed).map(function (p) { return p.label; }); };
     assert.deepEqual(found("gym"), ["Gym"]);
@@ -260,4 +260,19 @@ test("campus places: names as printed, each marker on its own place, and search"
     assert.deepEqual(found("Bonifacio T.E. Lab"), ["Bonifacio", "TLE Lab"]);
     assert.equal(found("").length, printed.length);
     assert.deepEqual(found("swimming pool"), []);
+});
+
+test("campus scenery: every building named on the layout is drawn on its own place", function () {
+    const C = require("../src/features/campus-map/campus-places.js");
+    global.placeCorners = C.placeCorners;
+    const S = require("../src/features/campus-map/campus-scenery.js");
+    C.MAP_PLACES.forEach(function (place) {
+        assert.equal(S.MAP_ROOFS.some(function (roof) { return roof.key === place.key; }), !place.ground, place.label + " has a roof");
+    });
+    S.MAP_ROOFS.filter(function (roof) { return roof.key; }).forEach(function (roof) {
+        S.roofFaces(roof).forEach(function (side) {
+            const middle = [0, 1].map(function (i) { return side.reduce(function (sum, point) { return sum + point[i]; }, 0) / side.length; });
+            assert.equal(C.placeAt(middle[0], middle[1], 0, 0), C.findPlace(roof.key), roof.key);
+        });
+    });
 });

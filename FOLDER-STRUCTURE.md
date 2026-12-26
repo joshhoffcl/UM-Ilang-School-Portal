@@ -56,5 +56,6 @@ Generated or private: `.vercel/`, `supabase/.temp/`, `.env.local`.
 - **Order:** code that runs while loading may only use files listed above it. Code inside functions may use any file.
 - **Sections** have no folder: a section is a class with a level (`classes/class-list.js`) or text on a profile.
 - **Do not add a root folder named `public` or `api`.** Vercel gives both a special meaning, and `public` could replace the whole site.
+- **What gets published** is listed in `.vercelignore`. A new page or folder at the top level needs a line there, or it will not be on the site.
 - **Pages in `ui/`:** edit `ui/src`, then run `npm install` (first time) and `npm run build` in `ui`. Never edit `assets/ui` by hand. `ui/src/portal.css` gives the pages in `src/` the shadcn/ui look; it loads after `assets/styles/style.css` and wins over it. The global functions they use are listed in `ui/src/portal.d.ts`.
 - **User text** must go through `safe()` or `safeAttr()` (`shared/utils/html.js`) before it is put into HTML.

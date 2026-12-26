@@ -1,15 +1,9 @@
-# Not part of the website; everything uploaded is publicly viewable.
-.env*
-.git
-.vercel
-.github
-supabase
-tests
-*.sql
+# Everything uploaded is publicly viewable, so only the website itself is uploaded.
+# A new page or folder the site needs at the top level gets its own line here.
+/*
+!/index.html
+!/privacy.html
+!/src
+!/assets
 # Full-size originals; the site uses the -web copies.
 /assets/originals
-UM campus layout.pdf
-Architecture
-FOLDER-STRUCTURE.md
-# Source of assets/ui; only the built files are needed.
-/ui

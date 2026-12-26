@@ -6,3 +6,5 @@
 .env*
 # Installed packages (npm install in ui).
 node_modules
+# Local state of the Supabase CLI.
+supabase/.temp

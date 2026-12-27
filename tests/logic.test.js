@@ -303,7 +303,7 @@ test("campus places: names, where the official layout has them, taps and search"
 test("offices: only whether one is open can change, and only with the permission", function () {
     const C = require("../src/features/campus-map/campus-places.js");
     const sql = require("node:fs").readFileSync(require("node:path").join(__dirname,
-        "../supabase/migrations/20261228000000_computer_lab_and_offices.sql"), "utf8");
+        "../supabase/migrations/20261228000000_computer_lab_and_offices.sql"), "utf8").replace(/\r/g, ""); // Git on Windows may end lines with \r\n
     const rule = "(public.is_teacher() and public.has_perm('offices.manage'))";
     assert.ok(sql.includes("for update to authenticated\n    using " + rule + "\n    with check " + rule + ";"));
     assert.deepEqual(sql.match(/^(grant|revoke) .* public\.offices .*$/gm), ["revoke all on public.offices from public, anon, authenticated;",

@@ -320,7 +320,7 @@ function mapPaint() {
         const place = findPlace(pin.dataset.area);
         pin.classList.toggle("selected", place === selected);
         pin.setAttribute("aria-pressed", String(place === selected));
-        pin.setAttribute("aria-label", mapTitle(place));
+        pin.setAttribute("aria-label", mapTitle(place) + (place.where ? ", " + place.where : ""));
     });
     box.querySelector(".map-outline.is-selected").setAttribute("d", mapOutline(selected));
     // Everything but the selected place is shaded.

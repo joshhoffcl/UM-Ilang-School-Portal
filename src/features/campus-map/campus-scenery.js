@@ -40,8 +40,8 @@ const MAP_BENCHES = [
 ];
 
 // The paths: the driveway from the gate around to the south row, the two openings to the street, the crossing at the SAO,
-// the short ways to the entrance and the Faculty, the way along the north rooms to the CR and the Industrial Building, the
-// one from the Restroom along the Gym, and the one along the south row.
+// the short ways to the entrance and the Faculty, the way along the north rooms to the first Restroom and the Industrial
+// Building, the one from the second Restroom along the Gym, and the one along the south row.
 const MAP_PATHS = "M33 41H170A53 54 0 0 1 223 95V490A40 40 0 0 0 263 530H415V478H432V559H254A54 54 0 0 1 200 505V68H33Z"
     + "M14 0H33V100H14ZM17 463H36V625H17ZM160 282H223V314H160ZM68 343H85V504H68ZM325 513H341V530H325Z"
     + "M340 207H634V94H751V113H650V235H340ZM453 84H474V115H568V139H453Z"

@@ -262,7 +262,7 @@ function mapDrawResults() {
         + found.map(function (place) {
             const state = mapState[place.key];
             // The room list may spell a name differently from the printed layout.
-            const about = [mapOtherName(place), place.building !== place.label && place.building, state && MAP_STATUS_TEXT[state.status]]
+            const about = [place.where, mapOtherName(place), place.building !== place.label && place.building, state && MAP_STATUS_TEXT[state.status]]
                 .concat(placeOffices(place).map(function (office) { return office.name + (office.is_open ? " open" : " closed"); })).filter(Boolean);
             return `<button type="button" data-area="${place.key}">${mapMarkerIcon(state && state.status)}<span>${safe(place.label)}${about.length ? `<small>${safe(about.join(" · "))}</small>` : ""}</span></button>`;
         }).join("");
@@ -591,7 +591,7 @@ async function showMapPanel(key) {
     const panel = document.getElementById("map-panel");
     const date = field("map-date");
 
-    document.getElementById("map-category").textContent = area.offices || (area.building && state ? activeCategory().name : "");
+    document.getElementById("map-category").textContent = area.offices || area.where || (area.building && state ? activeCategory().name : "");
     document.getElementById("map-day").textContent = area.building && date ? msLongDate(date) : "";
 
     if (area.offices) {

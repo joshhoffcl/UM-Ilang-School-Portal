@@ -9,6 +9,7 @@
 // key    the place's one id. For a room it also finds the record: letters and numbers that only this room's name has
 //        (areaRoom in campus-map.js), so it must not change
 // label  the name shown. also: another spelling people may search for, or what is inside
+// where  only for places with the same name: tells them apart in the search, in the details and for screen readers
 // kind   what it is, which decides how it is built (MAP_KINDS in campus-buildings.js)
 // at     its outline: two opposite corners, or every corner clockwise from the top left. An extension belongs to the
 //        outline of its building, so the two are always one place
@@ -50,9 +51,10 @@ const MAP_PLACES = [
     { key: "tle lab", label: "TLE Lab", kind: "laboratory", ...wingRoom("north", 1), name: "TLE Lab", building: "North Wing", also: "Bonifacio T.E. Lab" },
     { key: "durian", label: "Durian", kind: "classroom", ...wingRoom("north", 2), name: "Durian", building: "North Wing" },
     { key: "sci lab", label: "Science Lab", kind: "laboratory", at: [[568, 94], [634, 207]], pin: [601, 126], text: [601, 157, 12.5], name: "Sci Lab", building: "North Wing" },
-    { key: "cr", label: "CR", kind: "restroom", at: [[401, 11], [524, 84]], pin: [462.5, 32], text: [462.5, 62, 24] },
+    // Printed as CR on the layout. The two Restrooms are separate buildings.
+    { key: "cr", label: "Restroom", where: "Near the Science Lab", kind: "restroom", at: [[401, 11], [524, 84]], pin: [462.5, 32], text: [462.5, 62, 18], also: "CR" },
     { key: "industrial", label: "Industrial Building", kind: "workshop", at: [[672, 27], [817, 99]], pin: [744.5, 43], text: [744.5, 75, 15], name: "Industrial", building: "Industrial Building" },
-    { key: "restroom", label: "Restroom", kind: "restroom", at: [[863, 76], [1034, 156]], pin: [948.5, 98], text: [948.5, 132, 25] },
+    { key: "restroom", label: "Restroom", where: "Near the Gym", kind: "restroom", at: [[863, 76], [1034, 156]], pin: [948.5, 98], text: [948.5, 132, 25], also: "CR" },
     { key: "library", label: "Library", kind: "library", at: [[239, 248], [350, 361]], pin: [294.5, 288], text: [294.5, 321, 21], name: "Library", building: "Library" },
     { key: "faculty", label: "Faculty", kind: "faculty", at: [[239, 361], [350, 361], [350, 458], [352, 458], [352, 513], [239, 513]], pin: [294.5, 414], text: [294.5, 447, 21] },
     { key: "guidance-office", label: "Guidance Office", kind: "office", at: [[352, 235], [399.5, 280]], pin: [376, 237], text: [376, 260, 8] },

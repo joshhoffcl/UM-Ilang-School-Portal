@@ -254,10 +254,13 @@ test("campus places: names, where the official layout has them, taps and search"
         "Aguinaldo": [732, 532], "Daisy": [828, 525], "Cattleya": [885, 521], "Adelfa": [952, 517], "Atis": [1009, 515]
     };
     const at = function (x, y) { return C.placeAt(x, y, 0, 0); };
-    assert.deepEqual(C.MAP_PLACES.map(function (p) { return p.label; }).sort(), Object.keys(printed).sort());
+    // The one name that differs from the printed one: the CR is shown as a Restroom.
+    const printedName = function (place) { return place.key === "cr" ? "CR" : place.label; };
+    assert.deepEqual(C.MAP_PLACES.map(printedName).sort(), Object.keys(printed).sort());
     assert.equal(new Set(C.MAP_PLACES.map(function (p) { return p.key; })).size, 30);
     C.MAP_PLACES.forEach(function (place) {
-        assert.equal(at(printed[place.label][0], printed[place.label][1]), place, place.label + " is where its name is printed");
+        const name = printed[printedName(place)];
+        assert.equal(at(name[0], name[1]), place, place.label + " is where its name is printed");
         assert.equal(at(place.pin[0], place.pin[1]), place, place.label + "'s marker is on it");
     });
     // The south row, from left to right.
@@ -298,6 +301,17 @@ test("campus places: names, where the official layout has them, taps and search"
     assert.deepEqual(found("Bonifacio T.E. Lab"), ["Bonifacio", "TLE Lab"]);
     assert.equal(found("").length, 30);
     assert.deepEqual(found("swimming pool"), []);
+});
+
+test("campus places: two Restrooms, each a building of its own", function () {
+    global.matchesWords = L.matchesWords;
+    const C = require("../src/features/campus-map/campus-places.js");
+    const restrooms = C.MAP_PLACES.filter(function (place) { return place.label === "Restroom"; });
+    assert.deepEqual(restrooms.map(function (place) { return place.key; }), ["cr", "restroom"]);
+    assert.deepEqual(restrooms.map(C.placeBox), [{ x: 401, y: 11, w: 123, h: 73 }, { x: 863, y: 76, w: 171, h: 80 }]);
+    // The search finds both, also by the name on the layout, and no two places look the same in it.
+    ["restroom", "CR"].forEach(function (typed) { assert.deepEqual(C.findPlaces(typed), restrooms, typed); });
+    assert.equal(new Set(C.MAP_PLACES.map(function (place) { return place.label + ", " + place.where; })).size, 30);
 });
 
 test("offices: only whether one is open can change, and only with the permission", function () {

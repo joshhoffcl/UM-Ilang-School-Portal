@@ -24,7 +24,7 @@ school-portal-v2/
 │       ├── assignments/        List, details, status, scores
 │       ├── attendance/         Attendance sheet
 │       ├── auth/               Guidelines, sign-in, session, new password
-│       ├── campus-map/         The official campus layout drawn in 2D and 3D, with markers and search
+│       ├── campus-map/         The official campus layout drawn in 2D and 3D, with markers, search and open offices
 │       ├── classes/            Class list, workspace, overview, officers, PDF reports
 │       ├── co-teachers/        Adding and removing co-teachers
 │       ├── dashboard/          Dashboard
@@ -35,7 +35,7 @@ school-portal-v2/
 │       ├── profile/            Picture, name, username, password
 │       ├── reports/            Reports and suggestions
 │       ├── schedules/          Class schedules, categories, exams, rooms, changes, My Schedule
-│       ├── settings/           Settings page
+│       ├── settings/           Settings page and its Privacy section
 │       ├── students/           Student accounts
 │       ├── study/              Flashcards & Quiz, sharing and folders
 │       ├── subjects/           My subjects, class subjects, subject workspace

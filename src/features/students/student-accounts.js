@@ -135,7 +135,7 @@ function drawStudentDetail() {
             <dl class="ws-facts">
                 <div><dt>Student ID</dt><dd>${safe(row.student_id)}</dd></div>
                 <div><dt>Section</dt><dd>${safe(row.section) || "None"}</dd></div>
-                <div><dt>School email</dt><dd>${safe(row.email)}</dd></div>
+                <div><dt>Signs in with</dt><dd>${safe(row.username || row.email) || "Their email, which only administrators can see"}</dd></div>
             </dl>
         </article>
         <div class="ws-form">

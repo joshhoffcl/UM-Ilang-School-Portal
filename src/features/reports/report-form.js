@@ -1,5 +1,15 @@
 // report-form.js: sending a report or suggestion, optionally anonymous and with a photo.
 
+// Set by writeToAdmins: the next form opens addressed to all administrators, and not as a bullying report.
+let reportToAdmins = false;
+
+// Opens the form to write to the administrators about anything (Settings > Privacy).
+function writeToAdmins() {
+    reportToAdmins = true;
+    setReportTab(currentRole === "teacher" ? "send" : "incidents");
+    showPage("reports");
+}
+
 // ======================================================================
 // Sending
 // ======================================================================
@@ -23,7 +33,7 @@ function renderReportForm() {
                 <div>
                     ${suggestion ? `<input type="hidden" name="rp-kind" value="Suggestion">` : `
                     <div class="send-kinds" role="radiogroup" aria-label="Type of report">
-                        ${kind("Bullying", "Bullying", true)}${kind("Report", "Something else")}${staff ? kind("Suggestion", "A suggestion") : ""}
+                        ${kind("Bullying", "Bullying", !reportToAdmins)}${kind("Report", "Something else", reportToAdmins)}${staff ? kind("Suggestion", "A suggestion") : ""}
                     </div>`}
                     <label>${suggestion ? "What should the school improve or try?" : "Tell us in your own words"}
                         <textarea id="rp-details" rows="6" required></textarea>
@@ -82,6 +92,8 @@ function renderReportForm() {
 
 // Fills "Who receives it": the student's class adviser first, then administrators and other staff by name, then groups.
 async function fillReportRecipients() {
+    const chosen = reportToAdmins ? "admins" : "";
+    reportToAdmins = false;
     const { data, error } = await supabaseClient.rpc("report_recipients");
     const pick = document.getElementById("rp-to");
     if (!pick) {
@@ -100,6 +112,7 @@ async function fillReportRecipients() {
         group("One teacher", people.filter(function (t) { return !t.is_adviser && !t.is_admin; })) +
         `<optgroup label="Everyone who handles reports"><option value="admins">All administrators</option>
         <option value="any">Any staff who review reports</option></optgroup>`;
+    pick.value = chosen;
 }
 
 // Sends a report, uploading the photo first when there is one, then shows it in My submissions.

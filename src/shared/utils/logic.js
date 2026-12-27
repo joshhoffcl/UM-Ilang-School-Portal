@@ -16,13 +16,14 @@ const TASK_STATUSES = [
     { key: "overdue", label: "Past due" }
 ];
 
-// Permissions an administrator can set, grouped by module, with each role's default. The database
-// (perm_default in the 20261225 migration) is the authority; keep this list in step with it.
+// Permissions an administrator can set, grouped by module, with each role's default. The database is the authority
+// (perm_default in the 20261225 migration, admin_update_user in 20261228); keep this list in step with it.
 // teacherOnly / studentOnly: only offered for that kind of account. studentLabel: what it means for a student.
 const PERMISSIONS = [
     { module: "Announcements", key: "announcements.school", label: "Post announcements for the whole school", teacher: true, student: false, teacherOnly: true },
     { module: "Announcements", key: "announcements.post", label: "Post and edit class announcements", studentLabel: "Post and edit class announcements and assignments", studentNote: "For their own class only.", teacher: true, student: false },
     { module: "Announcements", key: "schedule_changes.post", label: "Post schedule changes", studentNote: "For their own section only.", teacher: true, student: false },
+    { module: "Campus Map", key: "offices.manage", label: "Open and close the Registrar, SAO and Cashier offices", teacher: false, student: false, teacherOnly: true },
     { module: "Class Management", key: "classes.access", label: "Manage Class Features", studentLabel: "Open Class Management", teacher: true, student: true },
     { module: "Event Calendar", key: "events.manage", label: "Add and edit school events", teacher: true, student: false },
     { module: "Lost and Found", key: "lost_found.post", label: "Report a lost or found item", teacher: true, student: true },

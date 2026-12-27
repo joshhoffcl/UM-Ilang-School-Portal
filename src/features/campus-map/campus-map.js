@@ -1,7 +1,7 @@
 // campus-map.js: the Campus Map page: the map with its search and controls, the details of the selected place, and Room
 // Availability. Rooms show as free, occupied, suspended, closed to students, or not set up, for a chosen date and time.
-// The places are listed in campus-places.js. The map is a drawing of the official layout (campus-scenery.js) with two
-// views: flat (campus-map-2d.js) and 3D (campus-map-3d.js).
+// The map is a drawing of the official layout with two views, flat (campus-map-2d.js) and 3D (campus-map-3d.js). Both show
+// the same places (campus-places.js), buildings (campus-buildings.js) and surroundings (campus-scenery.js).
 
 // Text for each room status.
 const MAP_STATUS_TEXT = {
@@ -60,6 +60,7 @@ async function renderMap() {
     mapState = {};
     mapHovered = null;
     mapFits = true;
+    mapCam.x = 0;
 
     const buildings = MAP_AREAS
         .map(function (area) { return area.building; })
@@ -67,9 +68,9 @@ async function renderMap() {
 
     content.innerHTML = `
         <h2>Campus Map</h2>
-        <p>Find a building or facility on the campus. Rooms also show if they are free and what is scheduled there.</p>
+        <p>Find a building or facility on the campus. Rooms also show if they are free and what is scheduled there, and the SAO shows which of its offices are open.</p>
 
-        <section id="map-wrap" data-view="2d" aria-label="Campus map">
+        <section id="map-wrap" data-view="2d" style="--map-shape:${MAP_H / MAP_W}" aria-label="Campus map">
             <div class="map-bar">
                 <div class="map-find">
                     <label class="search-field">${classIcon("search")}<input type="search" id="map-find" placeholder="Search locations" aria-label="Search campus locations" aria-controls="map-results" autocomplete="off"></label>
@@ -111,9 +112,10 @@ async function renderMap() {
             <ul class="map-legend" aria-label="Legend">
                 ${Object.keys(MAP_STATUS_TEXT).map(function (key) { return `<li>${mapMarkerIcon(key)}${MAP_STATUS_TEXT[key]}</li>`; }).join("")}
                 <li>${mapMarkerIcon("")}Other place</li>
+                <li><i class="map-key-open"></i>Open roof on posts, no walls</li>
                 <li><i class="map-key-selected"></i>Selected</li>
             </ul>
-            <p class="hint">This map is a drawing based on the official campus layout, not GPS, so positions are approximate. <span class="map-how">Zoom with the buttons, a pinch, or Ctrl and scroll, then drag to move around.</span></p>
+            <p class="hint">This map is a drawing based on the official campus layout, not GPS, so positions are approximate. <span class="map-how">Zoom with the buttons, a pinch, or Ctrl and scroll, and drag to move around.</span></p>
         </section>
 
         <section class="panel map-avail" aria-labelledby="map-avail-h">
@@ -187,6 +189,7 @@ async function renderMap() {
     drawMap();
     new ResizeObserver(mapResize).observe(document.getElementById("map-box"));
 
+    startOffices();
     await refreshMap();
 }
 
@@ -259,7 +262,8 @@ function mapDrawResults() {
         + found.map(function (place) {
             const state = mapState[place.key];
             // The room list may spell a name differently from the printed layout.
-            const about = [mapOtherName(place), place.building !== place.label && place.building, state && MAP_STATUS_TEXT[state.status]].filter(Boolean);
+            const about = [mapOtherName(place), place.building !== place.label && place.building, state && MAP_STATUS_TEXT[state.status]]
+                .concat(placeOffices(place).map(function (office) { return office.name + (office.is_open ? " open" : " closed"); })).filter(Boolean);
             return `<button type="button" data-area="${place.key}">${mapMarkerIcon(state && state.status)}<span>${safe(place.label)}${about.length ? `<small>${safe(about.join(" · "))}</small>` : ""}</span></button>`;
         }).join("");
 }
@@ -342,8 +346,7 @@ function mapApplyFilter() {
     const rooms = MAP_AREAS.filter(function (area) { return mapMatches(area); });
     const hidden = rooms.length === MAP_AREAS.length ? [] : MAP_PLACES
         .filter(function (place) { return rooms.indexOf(place) === -1; })
-        .map(function (place) { return place.key; })
-        .concat("");  // the buildings without a name
+        .map(function (place) { return place.key; });
 
     document.querySelectorAll("#map-chips .map-chip").forEach(function (chip) {
         chip.hidden = hidden.indexOf(chip.dataset.area) !== -1;
@@ -540,6 +543,8 @@ async function addMapRooms(keys) {
 function selectPlace(key, onMap) {
     const place = findPlace(key);
     const name = document.getElementById("map-name");
+    const stage = document.getElementById("map-stage");
+    const height = stage.clientHeight;
     if (!place) {
         return;
     }
@@ -553,11 +558,13 @@ function selectPlace(key, onMap) {
     mapReveal(place);
     map3dSelect(key);
 
-    // The least scrolling that shows the map and the place's name; on phones the details are under the map.
-    if (!onMap) {
-        document.getElementById("map-stage").scrollIntoView({ block: "nearest" });
+    // The least scrolling that shows the map, the place's name and its offices; on phones the details are under the map,
+    // which gets shorter for them.
+    if (!onMap || stage.clientHeight < height) {
+        stage.scrollIntoView({ block: "nearest" });
     }
     name.scrollIntoView({ block: "nearest" });
+    document.querySelectorAll("#map-panel .office-list").forEach(function (list) { list.scrollIntoView({ block: "nearest" }); });
     name.focus({ preventScroll: true });
 }
 
@@ -571,21 +578,26 @@ function closePlace() {
     document.getElementById("map-info").hidden = true;
     mapShowState();
     mapResize();
+    document.querySelector(".map-bar").scrollIntoView({ block: "nearest" });  // the details may have scrolled the map away
     const back = document.getElementById("map-wrap").dataset.view === "3d" ? "#map3d" : '#map-box .map-pin[data-area="' + key + '"]';
     document.querySelector(back).focus({ preventScroll: true });
 }
 
-// Fills in the details of a place: for a room its status and what is scheduled there. Other places have only a name,
-// because the portal keeps nothing else about them.
+// Fills in the details of a place: for a room its status and what is scheduled there, for the SAO its offices. Other
+// places have only a name, because the portal keeps nothing else about them.
 async function showMapPanel(key) {
     const area = findPlace(key);
     const state = mapState[key];
     const panel = document.getElementById("map-panel");
     const date = field("map-date");
 
-    document.getElementById("map-category").textContent = area.building && state ? activeCategory().name : "";
+    document.getElementById("map-category").textContent = area.offices || (area.building && state ? activeCategory().name : "");
     document.getElementById("map-day").textContent = area.building && date ? msLongDate(date) : "";
 
+    if (area.offices) {
+        showOfficePanel(area);
+        return;
+    }
     if (!area.building) {
         panel.innerHTML = `<p>EduCentral has no other details about this place.</p>`;
         return;

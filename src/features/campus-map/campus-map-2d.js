@@ -1,15 +1,16 @@
-// campus-map-2d.js: the flat campus map: the official layout drawn from above (campus-scenery.js), with rooms coloured by
-// status and a marker on every place it names (campus-places.js). Zoom with the buttons, Ctrl + scroll or a pinch, and
-// drag to move. Zooming only changes which part of the drawing shows, so it is never stretched.
+// campus-map-2d.js: the flat campus map: the campus drawn from above, with its roofs (campus-buildings.js), its ground and
+// trees (campus-scenery.js), and a marker on every place (campus-places.js) that shows a room's status. Zoom with the
+// buttons, Ctrl + scroll or a pinch, and drag to move. Zooming only changes which part of the drawing shows, so it is
+// never stretched.
 
 const MAP_MAX_SCALE = 3;      // screen pixels per map unit; one room fills a phone's screen at this scale
 const MAP_TAP_REACH = 22;     // a tap this many screen pixels from a marker still counts as a tap on it
 const MAP_READABLE = 0.8;     // the scale at which every name can be read
 const MAP_SMALLEST = 6.5;     // names under this many screen pixels are left out, as on a phone that shows the whole campus
 
-// What is showing: the map point in the middle, and the scale. mapFits: the whole map is in view, and stays in view when
-// it changes size.
-let mapCam = { x: MAP_W / 2, y: MAP_H / 2, scale: 0 };
+// What is showing: the map point in the middle, and the scale. mapFits: the map is at the scale it opens at, and stays at
+// it when the page changes size.
+let mapCam = { x: 0, y: MAP_H / 2, scale: 0 };
 let mapFits = true;
 let mapFrame = 0;
 let mapHovered = null;        // the place under the mouse or the keyboard focus
@@ -33,10 +34,11 @@ function mapMarkerIcon(status) {
     return `<svg class="map-key ${status || ""}" viewBox="-12 -12 24 24" aria-hidden="true">${mapMarker(status)}</svg>`;
 }
 
-// A place's name with its status, when it has one: "Library: Free".
+// A place's name with its status, when it has one: "Library: Free", "SAO: 2 of 3 offices open".
 function mapTitle(place) {
     const state = mapState[place.key];
-    return place.label + (state ? ": " + MAP_STATUS_TEXT[state.status] : "");
+    const status = state ? MAP_STATUS_TEXT[state.status] : officeSummary(place);
+    return place.label + (status ? ": " + status : "");
 }
 
 // The marker of every place.
@@ -47,78 +49,247 @@ function mapPins() {
 }
 
 function mapOutline(place) {
-    return place ? mapLines(placeCorners(place)) : "";
+    return place ? placeOutlines(place).map(mapLines).join("") : "";
 }
 
+// A closed outline as an SVG path.
 function mapLines(points) {
-    return "M" + points.map(function (point) { return point.join(" "); }).join("L") + "Z";
+    return "M" + points.map(function (point) { return +point[0].toFixed(1) + " " + +point[1].toFixed(1); }).join("L") + "Z";
+}
+
+// Separate lines as one SVG path.
+function mapStrokes(lines) {
+    return lines.map(function (line) { return mapLines(line).slice(0, -1); }).join("");
 }
 
 // A place's name, in capitals as on the layout. Words that do not fit side by side go under each other.
 function mapName(place) {
-    const [x, y, size, turn] = place.text;
+    const [x, y, size] = place.text;
     const name = place.label.toUpperCase();
-    const rows = turn || name.length * size * 0.62 < placeBox(place).w ? [name] : name.split(" ");
+    const rows = name.length * size * 0.62 < placeBox(place).w ? [name] : name.split(" ");
 
-    return `<text class="map-label" font-size="${size}" transform="translate(${x} ${y}) rotate(${turn || 0})">${rows.map(function (row, i) {
+    return `<text class="map-label" font-size="${size}" transform="translate(${x} ${y})">${rows.map(function (row, i) {
         return `<tspan x="0" y="${(i - (rows.length - 1) / 2) * size * 1.08}">${safe(row)}</tspan>`;
     }).join("")}</text>`;
 }
 
-// A building from above: its roof, then the light on each side of it, which comes from the top left as on the layout.
-function mapBuilding(key, faces) {
-    const place = findPlace(key);
-    return `<g class="map-building" data-area="${place ? key : ""}">
-        <path class="shape" d="${faces.map(mapLines).join("")}"></path>
-        ${faces.map(function (face) {
-            const x = face[1][0] - face[0][0];
-            const y = face[1][1] - face[0][1];
-            const light = (0.83 * x - 0.55 * y) / Math.hypot(x, y);
-            return `<path class="fm-side${light < 0 ? " is-shade" : ""}" d="${mapLines(face)}" fill-opacity="${(Math.abs(light) * 0.3).toFixed(2)}"></path>`;
+// ======================================================================
+// Roofs
+// ======================================================================
+// The way the tiles of a roof's side run, in degrees. Sides that face opposite ways have the same.
+function mapTileTurn(face) {
+    const [a, b] = face.eave;
+    return (Math.round(Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI) + 180) % 180;
+}
+
+// One roof from above: its sides, lighter or darker by how they face the light at the top left, then its tiles, its
+// ridges, and the lines where the next room starts under the same roof.
+function mapRoof(part) {
+    const turns = part.faces.map(mapTileTurn).filter(function (turn, i, all) { return all.indexOf(turn) === i; });
+    const ridges = mapStrokes(part.ridges);
+
+    return `<g${part.roof.metal ? ' class="is-metal"' : ""}>
+        <path class="fm-roof-base" d="${part.faces.map(function (face) { return mapLines(face.at); }).join("")}"></path>
+        ${part.faces.map(function (face) {
+            const out = mapFacing(face.eave[0], face.eave[1]);
+            const light = -0.55 * out[0] - 0.83 * out[1];
+            return `<path class="fm-side${light < 0 ? " is-shade" : ""}" d="${mapLines(face.at)}" fill-opacity="${(light < 0 ? 0.1 - light * 0.32 : light * 0.2).toFixed(2)}"></path>`;
         }).join("")}
-        ${place ? mapName(place) : ""}
+        ${turns.map(function (turn) {
+            const faces = part.faces.filter(function (face) { return mapTileTurn(face) === turn; });
+            return `<path fill="url(#fm-tiles-${turn})" d="${faces.map(function (face) { return mapLines(face.at); }).join("")}"></path>`;
+        }).join("")}
+        <path class="fm-eaves" d="${mapStrokes(part.faces.flatMap(function (face) { return face.edge ? [face.edge] : []; }))}"></path>
+        <path class="fm-ridge-edge" d="${ridges}"></path>
+        <path class="fm-ridge" d="${ridges}"></path>
+        <path class="fm-cut" d="${mapStrokes(part.cuts)}"></path>
     </g>`;
 }
 
-// A tree from above: three rings of leaves, lighter toward the light.
-function mapTree() {
-    const crown = "M" + Array.from({ length: 9 }, function (_, i) {
-        const turn = i / 9 * 2 * Math.PI;
-        return `${(0.86 * Math.cos(turn)).toFixed(3)} ${(0.86 * Math.sin(turn)).toFixed(3)}`;
-    }).join("A.35 .35 0 0 1 ") + "A.35 .35 0 0 1 .86 0Z";
-    return `<g id="fm-tree">
-        <path class="fm-leaf" d="${crown}"></path>
-        <path class="fm-leaf-mid" d="${crown}" transform="translate(-.08 -.1) scale(.78)"></path>
-        <path class="fm-leaf-light" d="${crown}" transform="translate(-.2 -.25) scale(.44)"></path>
+// A building from above. An open roof shows the posts it stands on, so it is not taken for a building with rooms.
+function mapBuilding(place) {
+    const posts = (mapBuilt(place).posts || []).flatMap(function (row) {
+        return Array.from({ length: row[2] }, function (_, i) { return mapBetween(row[0], row[1], i / (row[2] - 1)); });
+    });
+    return `<g class="map-building${posts.length ? " is-open" : ""}" data-area="${place.key}">
+        ${placeRoofs(place).map(mapRoof).join("")}
+        ${posts.length ? `<path class="fm-posts" d="${posts.map(function (post) { return `M${post[0] - 1.9} ${post[1] - 1.9}h3.8v3.8h-3.8Z`; }).join("")}"></path>` : ""}
+        ${place.building ? `<path class="fm-status" d="${mapLines(insetCorners(placeCorners(place), placeCorners(place).map(function () { return 1.9; })))}"></path>` : ""}
+        ${mapName(place)}
     </g>`;
 }
 
+// The shadows of all buildings as one shape, so they are not darker where they overlap. The light comes from the top left,
+// so a shadow lies down and to the right, further from a higher roof.
+function mapShadows() {
+    const cast = function (point, height) { return [point[0] + height * 0.27, point[1] + height * 0.32]; };
+    return MAP_PLACES.filter(function (place) { return !place.ground; }).flatMap(function (place) {
+        const built = mapBuilt(place);
+        if (built.open) {
+            return placeRoofs(place).flatMap(function (part) {
+                return part.faces.map(function (face) { return face.at.map(function (point) { return cast(point, built.walls); }); });
+            });
+        }
+        return placeOutlines(place).flatMap(function (corners) {
+            const far = corners.map(function (point) { return cast(point, built.walls); });
+            return [far].concat(corners.map(function (a, i) {
+                const next = (i + 1) % corners.length;
+                const side = [a, corners[next], far[next], far[i]];
+                // Every part has to turn the same way around, or two that overlap would leave a hole.
+                const turn = side.reduce(function (sum, p, n) { const q = side[(n + 1) % 4]; return sum + p[0] * q[1] - q[0] * p[1]; }, 0);
+                return turn < 0 ? side.reverse() : side;
+            }));
+        });
+    }).map(mapLines).join("");
+}
+
+// ======================================================================
+// Trees
+// ======================================================================
+// The kinds of trees, seen from above, for a crown one unit in radius. leaves: the greens from under the crown to its top.
+// boughs: how many round masses of leaves make up the crown, and reach: how wide each is. clumps: how many clumps of leaves
+// a bough has of each green, and size: how large those are. thin: the branches show in the middle. A shrub has only blades:
+// how many pointed leaves around its middle.
+const MAP_TREES = {
+    broad: { leaves: ["#29461a", "#416d25", "#5c8c31", "#7fae42", "#a6cf63"], boughs: 9, reach: 0.42, clumps: 13, size: 0.085 },
+    round: { leaves: ["#2b451a", "#476f24", "#66902f", "#88b03e", "#b0d05d"], boughs: 7, reach: 0.46, clumps: 15, size: 0.095 },
+    dense: { leaves: ["#23421c", "#386828", "#4f8733", "#6fa746", "#98ca66"], boughs: 11, reach: 0.38, clumps: 12, size: 0.075 },
+    light: { leaves: ["#4b6a2a", "#648c3a", "#82ae4d", "#a3c867", "#c6e08d"], boughs: 11, reach: 0.3, clumps: 10, size: 0.075, thin: true },
+    bush: { leaves: ["#1e3a16", "#336024", "#4c8530", "#70ab43"], blades: 19 }
+};
+let mapTreePictures = null;
+
+// Draws a kind of tree once, as a picture that every tree of the kind uses: its shadow, and boughs of small leaves that get
+// lighter toward the light at the top left, with some branches showing between them. The middle of the tree is at 0, 0 and
+// the picture goes from -1.1 to 1.5 both ways, as the shadow needs room. drawMap shows it a little larger, because the gaps
+// between the outer boughs make a crown look narrower than it is.
+function mapTreePicture(kind) {
+    const tree = MAP_TREES[kind];
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 364;
+    const pen = canvas.getContext("2d", { willReadFrequently: true });  // read back once below, which is slow from a graphics card
+    pen.setTransform(140, 0, 0, 140, 154, 154);
+    const fade = function (x, y, small, large, color, strength) {
+        const shade = pen.createRadialGradient(x, y, small, x, y, large);
+        shade.addColorStop(0, `rgba(${color}, ${strength})`);
+        shade.addColorStop(1, `rgba(${color}, 0)`);
+        pen.fillStyle = shade;
+        pen.fillRect(-1.1, -1.1, 2.6, 2.6);
+    };
+    // The same kind always looks the same: numbers from 0 to 1 without a pattern to see, instead of random ones.
+    let n = kind.length * 100;
+    const any = function () { n += 1; return Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1; };
+
+    fade(0.26, 0.3, 0.55, 1.12, "20, 32, 12", 0.5);
+    if (tree.blades) {
+        tree.leaves.forEach(function (green, layer) {
+            pen.fillStyle = green;
+            pen.beginPath();
+            for (let i = 0; i < tree.blades; i++) {
+                const turn = (i + any()) / tree.blades * 6.28;
+                const long = [1.05, 0.95, 0.8, 0.62][layer] * (0.78 + any() * 0.25);
+                const [x, y] = [Math.cos(turn) * long, Math.sin(turn) * long];
+                pen.moveTo(0, 0);
+                pen.quadraticCurveTo(x * 0.6 - y * 0.2, y * 0.6 + x * 0.2, x, y);
+                pen.quadraticCurveTo(x * 0.6 + y * 0.2, y * 0.6 - x * 0.2, 0, 0);
+            }
+            pen.fill();
+        });
+        fade(0, 0, 0, 0.55, "18, 38, 12", 0.85);
+        return canvas.toDataURL();
+    }
+
+    // One clump of leaves in each green, to stamp wherever it is needed.
+    const clumps = tree.leaves.map(function (green) {
+        const stamp = document.createElement("canvas");
+        stamp.width = stamp.height = 48;
+        const leaf = stamp.getContext("2d", { willReadFrequently: true });
+        leaf.translate(24, 24);
+        leaf.fillStyle = green;
+        for (let i = 0; i < 6; i++) {
+            leaf.rotate(0.95 + any() * 0.2);
+            leaf.beginPath();
+            leaf.ellipse(12, 0, 12, 5, 0, 0, 7);
+            leaf.fill();
+        }
+        return stamp;
+    });
+    const branches = function () {
+        pen.strokeStyle = "#5e452b";
+        pen.lineWidth = 0.034;
+        pen.lineCap = pen.lineJoin = "round";
+        pen.beginPath();
+        for (let i = 0; i < 7; i++) {
+            const branch = i * 0.9 + any() * 0.5;
+            const bend = branch + 0.6 - any() * 1.2;
+            pen.moveTo(0.04, 0.05);
+            pen.lineTo(0.04 + Math.cos(branch) * 0.24, 0.05 + Math.sin(branch) * 0.24);
+            pen.lineTo(0.04 + Math.cos(bend) * (tree.thin ? 0.42 : 0.7), 0.05 + Math.sin(bend) * (tree.thin ? 0.42 : 0.7));
+        }
+        pen.stroke();
+    };
+    // From the outer boughs to the inner ones, which are on top; the last is on the side of the light.
+    for (let bough = tree.boughs - 1; bough >= (tree.thin ? 3 : 0); bough--) {
+        const far = Math.sqrt((bough + 0.4) / tree.boughs) * 0.66;
+        const [x, y] = [Math.cos(bough * 2.4 + 3.9) * far, Math.sin(bough * 2.4 + 3.9) * far];
+        const reach = tree.reach * (0.9 + any() * 0.25);
+        // Those away from the light are missing the lightest leaves.
+        tree.leaves.slice(0, x + y > 0.4 ? 3 : x + y > 0 ? 4 : 5).forEach(function (green, layer) {
+            const spread = reach * [1, 0.88, 0.74, 0.58, 0.4][layer];
+            if (!layer) {
+                pen.fillStyle = green;
+                pen.beginPath();
+                pen.arc(x, y, reach, 0, 7);
+                pen.fill();
+            }
+            for (let i = 0; i < tree.clumps; i++) {
+                const turn = i * 2.4 + layer + bough;
+                const out = layer ? Math.sqrt((i + any()) / tree.clumps) * spread : spread;
+                const size = tree.size * (1.05 + any() * 0.7);
+                pen.save();
+                pen.translate(x + Math.cos(turn) * out - layer * 0.032, y + Math.sin(turn) * out - layer * 0.04);
+                pen.rotate(any() * 6);
+                pen.drawImage(clumps[layer], -size, -size, size * 2, size * 2);
+                pen.restore();
+            }
+        });
+        if (bough === 3) {
+            branches();
+        }
+    }
+    return canvas.toDataURL();
+}
+
+// ======================================================================
+// The map
+// ======================================================================
 // Draws the map and its markers. Statuses are filled in by mapPaint() when they arrive.
 function drawMap() {
-    const buildings = new Map();
-    MAP_ROOFS.forEach(function (roof, i) {
-        const key = roof.key || i;
-        buildings.set(key, (buildings.get(key) || []).concat(roofFaces(roof)));
-    });
-    const trees = MAP_BELTS.concat(MAP_LONE_TREES, mapBushes());
-    const outlines = MAP_ROOFS.flatMap(roofFaces).map(mapLines).join("");
+    const built = MAP_PLACES.filter(function (place) { return !place.ground; });
+    const turns = new Set(MAP_ROOFS.flatMap(roofFaces).map(mapTileTurn));
+    const trees = MAP_BELTS.map(function (tree, i) { return tree.concat(["broad", "dense", "round"][i % 3]); })
+        .concat(MAP_LONE_TREES.map(function (tree) { return tree.concat("light"); }), mapBushes().map(function (bush) { return bush.concat("bush"); }));
+    mapTreePictures = mapTreePictures || Object.keys(MAP_TREES).map(mapTreePicture);
 
     document.getElementById("map-box").innerHTML = `
         <svg class="campus-map" role="group" aria-label="Places on the campus map">
             <defs>
-                <pattern id="fm-hatch" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-                    <rect class="fm-hatch-base" width="10" height="10"></rect><rect class="fm-hatch-line" width="4" height="10"></rect>
+                <pattern id="fm-tiles" width="4.4" height="7" patternUnits="userSpaceOnUse">
+                    <path class="fm-tile-gap" d="M.5 0V7"></path><path class="fm-tile-top" d="M2.5 0V7"></path><path class="fm-tile-row" d="M0 .4H4.4"></path>
                 </pattern>
-                <pattern id="fm-dots" width="9" height="9" patternUnits="userSpaceOnUse">
-                    <rect class="fm-dots-base" width="9" height="9"></rect><circle class="fm-dots-dot" cx="4.5" cy="4.5" r="1.8"></circle>
-                </pattern>
-                ${mapTree()}
+                ${Array.from(turns, function (turn) { return `<pattern id="fm-tiles-${turn}" href="#fm-tiles" patternTransform="rotate(${turn})"></pattern>`; }).join("")}
+                ${Object.keys(MAP_TREES).map(function (kind, i) { return `<image id="fm-tree-${kind}" href="${mapTreePictures[i]}" x="-1.22" y="-1.22" width="2.88" height="2.88"></image>`; }).join("")}
             </defs>
             <g aria-hidden="true">
                 ${mapGround()}
-                <path class="fm-shadow" d="${outlines}${mapCircles(trees, -2)}" transform="translate(7 9)"></path>
-                ${Array.from(buildings, function (entry) { return mapBuilding(entry[0], entry[1]); }).join("")}
-                ${trees.map(function (tree, i) { return `<use href="#fm-tree" class="fm-tree-${i % 3}" transform="translate(${tree[0]} ${tree[1]}) scale(${tree[2]}) rotate(${i * 7 % 26 - 13})"></use>`; }).join("")}
+                <path class="fm-shadow" d="${mapShadows()}"></path>
+                <path class="fm-bench" d="${MAP_BENCHES.map(function (bench) { return `M${bench[0]} ${bench[1]}h${bench[2]}v${bench[3]}h${-bench[2]}Z`; }).join("")}"></path>
+                ${built.map(mapBuilding).join("")}
+                <g class="fm-trees">${trees.map(function (tree, i) {
+                    // Half of them are mirrored, along the light so that it still comes from the same side.
+                    const [x, y, r, kind] = tree;
+                    return `<use href="#fm-tree-${kind}" transform="matrix(${i % 2 ? [r, 0, 0, r] : [0, r, r, 0]} ${x} ${y})"></use>`;
+                }).join("")}</g>
                 ${MAP_PLACES.filter(function (place) { return place.ground; }).map(function (place) { return `<g class="map-open" data-area="${place.key}">${mapName(place)}</g>`; }).join("")}
             </g>
             <path class="map-shade" fill-rule="evenodd"></path>
@@ -170,6 +341,14 @@ function mapFitScale(size) {
     return Math.min(size.w / MAP_W, size.h / MAP_H);
 }
 
+// What the map opens at: all of it. On a narrow page, where style.css makes it taller than its own shape, it opens at its
+// full height and its left edge instead, to be dragged sideways.
+function mapStart(size) {
+    const beside = size.w < document.getElementById("map-wrap").clientWidth;  // the details are next to it, not under it
+    const scale = beside ? mapFitScale(size) : size.h / MAP_H;
+    return { x: Math.min(MAP_W, size.w / scale) / 2, y: MAP_H / 2, scale: scale };
+}
+
 // Shows this part of the map, kept inside its edges.
 function mapLook(cam) {
     const size = mapSize();
@@ -186,15 +365,17 @@ function mapLook(cam) {
     };
 
     mapCam = { x: inside(cam.x, w, MAP_W), y: inside(cam.y, h, MAP_H), scale: scale };
-    mapFits = scale < fit * 1.01;
+    mapFits = Math.abs(scale / mapStart(size).scale - 1) < 0.01;
     svg.setAttribute("viewBox", [mapCam.x - w / 2, mapCam.y - h / 2, w, h].join(" "));
     document.getElementById("map-pins").style.setProperty("--k", mapPinSize() / scale);
     svg.querySelectorAll(".map-label").forEach(function (name) {
         name.classList.toggle("is-tiny", name.getAttribute("font-size") * scale < MAP_SMALLEST);
     });
-    document.getElementById("map-stage").classList.toggle("is-zoomed", !mapFits);
-    mapToolState("out", mapFits);
-    mapToolState("reset", mapFits);
+    const stage = document.getElementById("map-stage");
+    stage.classList.toggle("is-zoomed", scale > fit * 1.01);
+    stage.classList.toggle("is-wide", h > MAP_H * 0.99);  // its full height shows, so it only moves sideways
+    mapToolState("out", scale < fit * 1.01);
+    mapToolState("reset", mapFits && mapCam.x < w / 2 + 1);
     mapToolState("in", scale >= MAP_MAX_SCALE);
     mapTip();
 }
@@ -239,14 +420,14 @@ function mapZoom(factor) {
 }
 
 function mapReset() {
-    mapGo({ x: MAP_W / 2, y: MAP_H / 2, scale: mapFitScale(mapSize()) });
+    mapGo(mapStart(mapSize()));
 }
 
-// The map changed size: a full view stays full, a closer one keeps its scale and middle.
+// The map changed size: at the scale it opens at it stays so, otherwise it keeps its scale and middle.
 function mapResize() {
     const size = mapSize();
     if (size.w) {
-        mapLook(mapFits ? { x: MAP_W / 2, y: MAP_H / 2, scale: mapFitScale(size) } : mapCam);
+        mapLook(mapFits ? { x: mapCam.x, y: mapCam.y, scale: mapStart(size).scale } : mapCam);
     }
 }
 
@@ -340,14 +521,16 @@ function mapPull(from, to, factor) {
     });
 }
 
-// Drag, pinch, scroll, tap and keyboard focus. With the whole map in view one finger scrolls the page as usual, and
-// moves the map only once it is zoomed in (touch-action in style.css). A plain scroll wheel always scrolls the page.
+// Drag, pinch, scroll, tap and keyboard focus. While the map's full height is in view, one finger up or down scrolls the
+// page as usual and only sideways moves the map; zoomed in further, it moves the map every way (touch-action in
+// style.css). A plain scroll wheel always scrolls the page.
 function mapListen() {
     const box = document.getElementById("map-box");
     const down = new Map();  // where each pressed finger or the mouse is
     let first = null;
     let last = null;
     let dragged = false;
+    let ours = false;        // this drag moves the map, so the browser must not scroll with it
 
     // The middle of the pressed fingers, and how far apart they are.
     const grip = function () {
@@ -366,7 +549,7 @@ function mapListen() {
             return;
         }
         if (!down.size) {
-            dragged = false;
+            dragged = ours = false;
         }
         cancelAnimationFrame(mapFrame);
         down.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -387,6 +570,8 @@ function mapListen() {
         }
         if (!dragged) {
             dragged = true;
+            const page = getComputedStyle(box).touchAction;
+            ours = page === "none" || page === "pan-y" && Math.abs(now.x - first.x) > Math.abs(now.y - first.y);
             mapHover(null);
         }
         box.setPointerCapture(event.pointerId);
@@ -397,9 +582,10 @@ function mapListen() {
     box.addEventListener("pointercancel", release);
     box.addEventListener("pointerleave", function () { mapHover(null); });
 
-    // Two fingers zoom the map, not the page.
+    // Two fingers zoom the map, not the page. One finger's drag is kept from the browser as well: after a quick swipe its
+    // momentum would run on unseen and swallow the next tap.
     box.addEventListener("touchmove", function (event) {
-        if (event.touches.length > 1 && event.cancelable) {
+        if ((ours || event.touches.length > 1) && event.cancelable) {
             event.preventDefault();
         }
     }, { passive: false });

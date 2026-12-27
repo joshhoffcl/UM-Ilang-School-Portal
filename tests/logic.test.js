@@ -3,6 +3,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const L = require("../src/shared/utils/logic.js");
 
+// A database function as it is in force: the text from its definition on, in the newest migration that defines it.
+function inForce(name) {
+    const fs = require("node:fs");
+    const folder = require("node:path").join(__dirname, "../supabase/migrations/");
+    const start = new RegExp("create (or replace )?function public\\." + name + "\\(");
+    const sql = fs.readdirSync(folder).sort().map(function (file) { return fs.readFileSync(folder + file, "utf8"); })
+        .filter(function (text) { return start.test(text); }).pop();
+    return sql.slice(sql.search(start));
+}
+
 test("assignment status", function () {
     const task = { due_date: "2026-12-10", due_time: "17:00:00" };
     assert.equal(L.assignmentStatus(task, null, "2026-12-09T08:00"), "not-started");
@@ -38,9 +48,7 @@ test("current class uses the real interval", function () {
 });
 
 test("permission defaults match the database", function () {
-    const sql = require("node:fs").readFileSync(require("node:path").join(__dirname,
-        "../supabase/migrations/20261225000000_comprehensive_revision.sql"), "utf8");
-    const body = sql.slice(sql.indexOf("function public.perm_default"), sql.indexOf("function public.admin_update_user"));
+    const body = inForce("perm_default");
     const keysOf = function (role) {
         const block = body.slice(body.indexOf("'" + role + "' then"));
         return block.slice(block.indexOf("array["), block.indexOf("])")).match(/'[a-z_.]+'/g).map(function (k) { return k.slice(1, -1); }).sort();
@@ -50,6 +58,7 @@ test("permission defaults match the database", function () {
         assert.deepEqual(js, keysOf(role), role);
     });
     // The update function accepts exactly the catalogue's keys.
+    const sql = inForce("admin_update_user");
     const allowed = sql.slice(sql.indexOf("if k not in ("), sql.indexOf(") then", sql.indexOf("if k not in ("))).match(/'[a-z_.]+'/g).map(function (k) { return k.slice(1, -1); }).sort();
     assert.deepEqual(L.PERMISSIONS.map(function (p) { return p.key; }).sort(), allowed);
 });
@@ -68,7 +77,7 @@ test("posting is off for students unless the administrator allows it", function 
     ["announcements.post", "announcements.school", "schedule_changes.post", "lost_found.review"].forEach(function (key) {
         assert.equal(L.hasPermission({ role: "student", permissions: {} }, key), false, key);
     });
-    ["lost_found.review", "reports.review", "tutoring.review"].forEach(function (key) {
+    ["lost_found.review", "offices.manage", "reports.review", "tutoring.review"].forEach(function (key) {
         assert.equal(L.hasPermission({ role: "teacher", permissions: {} }, key), false, key);
     });
 });
@@ -214,6 +223,14 @@ test("the privacy page repeats the agreement word for word", function () {
     });
 });
 
+test("student emails are for administrators only", function () {
+    const list = inForce("student_directory");
+    assert.ok(list.includes("case when public.is_admin() then u.email::text end,"));
+    // Everyone else gets at most the username, and only for accounts that sign in with one.
+    assert.ok(list.includes("case when u.email like '%@" + L.LOGIN_DOMAIN + "' then split_part(u.email::text, '@', 1) end"));
+    assert.equal(list.match(/u\.email/g).length, 3);
+});
+
 test("name search: any part, any order, no capitals or accents", function () {
     ["Juan Dela Cruz", "juan", "ela cr", "cruz juan", "CRUZ, Juan", " ", ""].forEach(function (typed) {
         assert.ok(L.matchesWords("Juan Dela Cruz", typed), typed);
@@ -224,55 +241,144 @@ test("name search: any part, any order, no capitals or accents", function () {
     assert.ok(!L.matchesWords(null, "a"));
 });
 
-test("campus places: names as printed, each marker on its own place, and search", function () {
+test("campus places: names, where the official layout has them, taps and search", function () {
     global.matchesWords = L.matchesWords;
     const C = require("../src/features/campus-map/campus-places.js");
-    // Every name on the layout, as printed on the picture (capitals aside).
-    const printed = ["entrance", "PARKING", "GUARD HOUSE", "SAO", "COMPUTER LAB", "BONIFACIO", "TLE LAB", "durian", "SCIENCE LAB", "CR",
-        "INDUSTRIAL BUILDING", "RESTROOM", "LIBRARY", "FACULTY", "Guidance Office", "POD Office", "CANTEEN", "CLINIC", "CHAPEL", "FIELD",
-        "COVERED BENCH", "GYM", "LAWAAN", "DAO", "ACAICIA", "AGUNALDO", "DAISY", "CATTLEYA", "ADELFA", "ATIS"];
-    const lower = function (list) { return list.map(function (name) { return name.toLowerCase(); }).sort(); };
-    assert.deepEqual(lower(C.MAP_PLACES.map(function (p) { return p.label; })), lower(printed));
-    assert.equal(new Set(C.MAP_PLACES.map(function (p) { return p.key; })).size, printed.length);
+    // Every place on the layout, and the middle of its name as printed on the picture.
+    const printed = {
+        "Main Entrance": [41, 543], "Parking Area": [57, 83], "Guard House": [55, 152], "SAO": [87, 311], "Computer Lab": [283, 173],
+        "Bonifacio": [380, 171], "TLE Lab": [453, 173], "Durian": [525, 173], "Science Lab": [601, 144], "CR": [461, 43],
+        "Industrial Building": [747, 63], "Restroom": [950, 112], "Library": [287, 313], "Faculty": [289, 409], "Guidance Office": [371, 263],
+        "POD Office": [422, 263], "Canteen": [401, 347], "Clinic": [400, 447], "Chapel": [385, 503], "Field": [733, 319],
+        "Covered Bench": [994, 269], "Gym": [1171, 229], "Lawaan": [481, 532], "Dao": [555, 532], "Acaicia": [627, 532],
+        "Aguinaldo": [732, 532], "Daisy": [828, 525], "Cattleya": [885, 521], "Adelfa": [952, 517], "Atis": [1009, 515]
+    };
+    const at = function (x, y) { return C.placeAt(x, y, 0, 0); };
+    assert.deepEqual(C.MAP_PLACES.map(function (p) { return p.label; }).sort(), Object.keys(printed).sort());
+    assert.equal(new Set(C.MAP_PLACES.map(function (p) { return p.key; })).size, 30);
+    C.MAP_PLACES.forEach(function (place) {
+        assert.equal(at(printed[place.label][0], printed[place.label][1]), place, place.label + " is where its name is printed");
+        assert.equal(at(place.pin[0], place.pin[1]), place, place.label + "'s marker is on it");
+    });
+    // The south row, from left to right.
+    assert.deepEqual(C.MAP_AREAS.filter(function (p) { return p.building.startsWith("South"); }).sort(function (a, b) { return a.pin[0] - b.pin[0]; })
+        .map(function (p) { return p.label; }), ["Lawaan", "Dao", "Acaicia", "Aguinaldo", "Daisy", "Cattleya", "Adelfa", "Atis"]);
+    // No two places overlap; only the Guard House stands in another one, the parking area.
+    for (let x = 0.5; x < C.MAP_W; x += 4) {
+        for (let y = 0.5; y < C.MAP_H; y += 4) {
+            const here = C.MAP_PLACES.filter(function (p) { return C.insidePlace(p, x, y); }).map(function (p) { return p.key; }).join();
+            assert.ok(!here.includes(",") || here === "guard-house,parking", here + " at " + x + ", " + y);
+        }
+    }
+
     // The portal's room records keep their own names; a changed key would lose a room's schedule.
     assert.deepEqual(C.MAP_AREAS.map(function (p) { return p.name; }).sort(), ["Acacia", "Adelfa", "Aguinaldo", "Atis", "Bonifacio",
-        "Cattleya", "Daisy", "Dao", "Durian", "Gym", "Industrial", "Lawaan", "Library", "Sci Lab", "TLE Lab"]);
-    C.MAP_AREAS.forEach(function (p) { assert.equal(p.key, p.name.toLowerCase()); });
-
-    C.MAP_PLACES.forEach(function (place) {
-        const box = C.placeBox(place);
-        assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.w <= C.MAP_W && box.y + box.h <= C.MAP_H, place.label + " is on the picture");
-        assert.equal(C.placeAt(place.pin[0], place.pin[1], 0, 0), place, place.label + "'s marker is on it");
+        "Cattleya", "Computer Laboratory", "Daisy", "Dao", "Durian", "Gym", "Industrial", "Lawaan", "Library", "Sci Lab", "TLE Lab"]);
+    // As areaRoom() compares them: a room's key is in its own name and in no other.
+    const plain = function (text) { return text.toLowerCase().replace(/[^a-z0-9]/g, ""); };
+    C.MAP_AREAS.forEach(function (p) {
+        assert.deepEqual(C.MAP_AREAS.filter(function (room) { return plain(room.name).includes(plain(p.key)); }), [p], p.name);
     });
+
+    // An extension is the building itself: the Computer Lab's, the Faculty's, and the slanted roof of the entrance.
+    assert.deepEqual([at(290, 225), at(295, 490), at(139, 440)].map(function (p) { return p.label; }), ["Computer Lab", "Faculty", "Main Entrance"]);
     // A tap: the marker itself, then the building under it, then the nearest marker in reach.
     assert.equal(C.placeAt(300, 330, 5, 5).label, "Library");
-    assert.equal(C.placeAt(55, 150, 0, 0).label, "Guard House");
-    assert.equal(C.placeAt(100, 225, 0, 0).label, "Parking");
+    assert.equal(at(186, 82).label, "Guard House");
+    assert.equal(at(100, 225).label, "Parking Area");
     assert.equal(C.placeAt(600, 700, 10, 20), null);
-    assert.equal(C.placeAt(1020, 553, 5, 60).label, "Atis");
+    assert.equal(C.placeAt(1060, 500, 5, 60).label, "Atis");
 
     const found = function (typed) { return C.findPlaces(typed).map(function (p) { return p.label; }); };
     assert.deepEqual(found("gym"), ["Gym"]);
     assert.deepEqual(found("office"), ["Guidance Office", "POD Office"]);
     // Both spellings, and the names in the school's own list, lead to the same place.
-    [["acacia", "Acaicia"], ["acaicia", "Acaicia"], ["aguinaldo", "Agunaldo"], ["agunaldo", "Agunaldo"], ["parking area", "Parking"],
-        ["sci lab", "Science Lab"]].forEach(function (pair) { assert.deepEqual(found(pair[0]), [pair[1]], pair[0]); });
+    [["acacia", "Acaicia"], ["acaicia", "Acaicia"], ["aguinaldo", "Aguinaldo"], ["agunaldo", "Aguinaldo"], ["parking", "Parking Area"], ["entrance", "Main Entrance"],
+        ["sci lab", "Science Lab"], ["computer laboratory", "Computer Lab"], ["registrar", "SAO"], ["cashier", "SAO"], ["sao building", "SAO"]].forEach(function (pair) { assert.deepEqual(found(pair[0]), [pair[1]], pair[0]); });
     assert.deepEqual(found("Bonifacio T.E. Lab"), ["Bonifacio", "TLE Lab"]);
-    assert.equal(found("").length, printed.length);
+    assert.equal(found("").length, 30);
     assert.deepEqual(found("swimming pool"), []);
 });
 
-test("campus scenery: every building named on the layout is drawn on its own place", function () {
+test("offices: only whether one is open can change, and only with the permission", function () {
     const C = require("../src/features/campus-map/campus-places.js");
-    global.placeCorners = C.placeCorners;
-    const S = require("../src/features/campus-map/campus-scenery.js");
-    C.MAP_PLACES.forEach(function (place) {
-        assert.equal(S.MAP_ROOFS.some(function (roof) { return roof.key === place.key; }), !place.ground, place.label + " has a roof");
-    });
-    S.MAP_ROOFS.filter(function (roof) { return roof.key; }).forEach(function (roof) {
-        S.roofFaces(roof).forEach(function (side) {
-            const middle = [0, 1].map(function (i) { return side.reduce(function (sum, point) { return sum + point[i]; }, 0) / side.length; });
-            assert.equal(C.placeAt(middle[0], middle[1], 0, 0), C.findPlace(roof.key), roof.key);
+    const sql = require("node:fs").readFileSync(require("node:path").join(__dirname,
+        "../supabase/migrations/20261228000000_computer_lab_and_offices.sql"), "utf8");
+    const rule = "(public.is_teacher() and public.has_perm('offices.manage'))";
+    assert.ok(sql.includes("for update to authenticated\n    using " + rule + "\n    with check " + rule + ";"));
+    assert.deepEqual(sql.match(/^(grant|revoke) .* public\.offices .*$/gm), ["revoke all on public.offices from public, anon, authenticated;",
+        "grant select, update (is_open) on public.offices to authenticated;"]);
+    // The map finds the records by these names.
+    ["Registrar", "SAO", "Cashier"].forEach(function (name) { assert.ok(sql.includes("('" + C.findPlace("sao").offices + "', '" + name + "', "), name); });
+    const lab = C.findPlace("computer-lab");
+    assert.ok(sql.includes("select '" + lab.name + "', '" + lab.building + "'\n"));
+});
+
+test("campus buildings: a roof over each, doors in outer walls, and the four with their own pictures", function () {
+    const C = require("../src/features/campus-map/campus-places.js");
+    Object.assign(global, C);
+    const B = require("../src/features/campus-map/campus-buildings.js");
+    const buildings = C.MAP_PLACES.filter(function (place) { return !place.ground; });
+    const open = buildings.filter(function (place) { return B.MAP_KINDS[place.kind].open; });
+
+    buildings.forEach(function (place) {
+        const box = C.placeBox(place);
+        const faces = B.placeRoofs(place).flatMap(function (part) { return part.faces; });
+        faces.forEach(function (face) {
+            const middle = [0, 1].map(function (i) { return face.at.reduce(function (sum, corner) { return sum + corner[i]; }, 0) / face.at.length; });
+            assert.ok(C.insidePlace(place, middle[0], middle[1]), "the roof of " + place.label + " is over it");
         });
+        // The paving around the covered bench is wider than its roof.
+        for (let x = box.x + 1.3; x < box.x + box.w && place.key !== "covered-bench"; x += 3) {
+            for (let y = box.y + 1.7; y < box.y + box.h; y += 3) {
+                assert.ok(!C.insideCorners(C.placeCorners(place), x, y) || faces.some(function (face) { return C.insideCorners(face.at, x, y); }), place.label + " has no roof at " + x + ", " + y);
+            }
+        }
+        if (open.includes(place)) {
+            return;
+        }
+        // Every door is in a wall that no other building stands against, close to the path it is meant for.
+        const { windows: [, , sill], door: [doorWide, doorHigh] } = B.mapBuilt(place);
+        const doors = B.placeWalls(place).flat().filter(function (side) { return !side.joined; }).flatMap(function (side) {
+            return side.doors.map(function (far) {
+                side.windows.forEach(function (window) {
+                    const clear = Math.abs(window[0] - far) > (window[1] + doorWide) / 2 || sill > doorHigh + 3;
+                    assert.ok(clear, "a window of " + place.label + " is in the way of a door");
+                });
+                return B.mapBetween(side.a, side.b, far / B.mapApart(side.a, side.b));
+            });
+        });
+        assert.equal(doors.length, B.MAP_BUILT[place.key].doors.length, place.label);
+        B.MAP_BUILT[place.key].doors.forEach(function (spot) {
+            assert.ok(doors.some(function (door) { return B.mapApart(door, spot) < 15; }), place.label + " has a door at " + spot);
+        });
+    });
+
+    // The Computer Lab and the Faculty: one outline each, under more than one roof.
+    ["computer-lab", "faculty"].forEach(function (key) {
+        const place = C.findPlace(key);
+        assert.equal(C.placeOutlines(place).length, 1, place.label);
+        assert.ok(B.placeRoofs(place).length > 1, place.label);
+    });
+    // The entrance is a roof on posts to walk under, with nothing of a room. The Guard House is a building of its own.
+    assert.deepEqual(open.map(function (place) { return place.key; }), ["entrance", "covered-bench"]);
+    const entrance = B.mapBuilt(C.findPlace("entrance"));
+    ["doors", "windows", "door", "paint"].forEach(function (part) { assert.equal(entrance[part], undefined, part); });
+    entrance.posts.forEach(function (row) {
+        row.slice(0, 2).forEach(function (spot) { assert.equal(C.placeAt(spot[0], spot[1], 0, 0).key, "entrance", "a post at " + spot); });
+    });
+    assert.ok(B.MAP_ROOFS.every(function (roof) { return !roof.over.includes("entrance") && !roof.over.includes("guard-house") || roof.over.length === 1; }));
+});
+
+test("campus scenery: no tree or bench stands in a building or on the field", function () {
+    const C = require("../src/features/campus-map/campus-places.js");
+    Object.assign(global, C, require("../src/features/campus-map/campus-buildings.js"));
+    const S = require("../src/features/campus-map/campus-scenery.js");
+    S.MAP_BELTS.concat(S.MAP_LONE_TREES, S.mapBushes()).forEach(function (tree) {
+        const under = C.placeAt(tree[0], tree[1], 0, 0);
+        assert.ok(!under || under.key === "parking", "a tree at " + tree);
+    });
+    S.MAP_BENCHES.forEach(function (bench) {
+        assert.equal(C.placeAt(bench[0] + bench[2] / 2, bench[1] + bench[3] / 2, 0, 0).key, "covered-bench");
     });
 });

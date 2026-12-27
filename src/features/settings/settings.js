@@ -16,6 +16,9 @@ function showSettingsSection(name, focus) {
             button.removeAttribute("aria-current");
         }
     });
+    if (settingsSection === "privacy") {
+        loadPrivacyAdmins();
+    }
     if (focus) {
         const heading = document.getElementById("set-h-" + settingsSection);
         heading.tabIndex = -1;
@@ -155,18 +158,7 @@ async function renderSettings() {
 
             <section class="settings-section" data-settings="privacy" aria-labelledby="set-h-privacy" hidden>
                 <h3 id="set-h-privacy">Privacy</h3>
-                <div class="settings-card">
-                    <h4>Who sees what</h4>
-                    <ul class="settings-facts">
-                        <li><strong>Your name and profile picture</strong> are visible to everyone signed in to EduCentral.</li>
-                        <li><strong>Your to-do list and cork board notes</strong> are private to your account.</li>
-                        ${currentRole === "student" ? `
-                        <li><strong>Flashcard sets</strong> are private unless you share one. The people, sections or classmates you choose can read a shared set, not change it.</li>
-                        <li><strong>Reports and suggestions</strong> can be sent anonymously. A report sent to one person is read only by that person; one sent to all administrators, only by administrators.</li>
-                        <li><strong>Your class work</strong> (assignments done, attendance, scores) is visible to your class's teachers.</li>` : `
-                        <li><strong>Activity you perform</strong> (posting, reviewing, scheduling) is recorded in the activity logs, which administrators and, for class activity, the class's teachers can read.</li>`}
-                    </ul>
-                </div>
+                ${privacyHtml(byUsername)}
             </section>
 
             <section class="settings-section" data-settings="appearance" aria-labelledby="set-h-appearance" hidden>

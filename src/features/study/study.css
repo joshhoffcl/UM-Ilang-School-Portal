@@ -1,0 +1,320 @@
+/* Flashcards & Quiz: index cards (sets, review) and test paper (quiz, card list), with squared corners, one maroon rule and
+   faint lines. */
+:root { --card-rule: #a51c30; --card-line: #dde5ee; --card-edge: #c9c8d1; }
+:root[data-theme="dark"] { --card-rule: #d9566a; --card-line: #2c3039; --card-edge: #484751; }
+
+/* Read by screen readers only. */
+.study-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A stack of cards: each data-depth step adds one more edge below the top card. */
+.stack, .pile, .pile-totals > div {
+    --e1: 0 0 0 0 transparent; --e2: 0 0 0 0 transparent; --e3: 0 0 0 0 transparent;
+    --b1: 0 0 0 0 transparent; --b2: 0 0 0 0 transparent; --b3: 0 0 0 0 transparent;
+}
+:is(.stack, .pile, .pile-totals > div):is([data-depth="1"], [data-depth="2"], [data-depth="3"]) { --e1: 0 5px 0 -2px var(--surface); --b1: 0 5px 0 -1px var(--card-edge); }
+:is(.stack, .pile, .pile-totals > div):is([data-depth="2"], [data-depth="3"]) { --e2: 0 10px 0 -4px var(--surface); --b2: 0 10px 0 -3px var(--card-edge); }
+:is(.stack, .pile, .pile-totals > div)[data-depth="3"] { --e3: 0 15px 0 -6px var(--surface); --b3: 0 15px 0 -5px var(--card-edge); }
+
+/* Page heading, text buttons and actions. */
+.study-top { display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.study-tabs { margin-top: 20px; }
+.study-lead { margin: 16px 0 20px; max-width: 70ch; }
+.study-desc { margin-top: 8px; max-width: 70ch; overflow-wrap: anywhere; }
+main .study-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 16px 0 20px; }
+.study-toolbar .search-field { max-width: 360px; }
+.study-average { color: var(--text); font: 700 var(--text-lg) var(--head); }
+main button.study-link {
+    height: auto;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    line-height: 1.3;
+    text-decoration: underline;
+    text-decoration-color: var(--card-edge);
+    text-underline-offset: 4px;
+}
+main button.study-link:hover { background: none; text-decoration-color: currentColor; }
+main button.study-back { color: var(--muted); text-decoration: none; margin-bottom: 4px; }
+main button.study-back:hover { color: var(--text); }
+.study-back .ico { width: 16px; height: 16px; }
+main .stack-open { overflow-wrap: anywhere; }
+.study-main-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.study-main-actions button { height: 48px; min-width: 150px; font-size: var(--text-md); }
+main button.study-second { background: transparent; border-color: var(--text); color: var(--text); }
+main button.study-second:hover { background: var(--surface-2); }
+.study-more { display: flex; flex-wrap: wrap; gap: 0 24px; margin-top: 8px; }
+.study-learning { margin-top: 12px; }
+.study-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 10px; }
+.study-list-head h3 { font-size: var(--text-lg); }
+.study-list-head .ico { width: 16px; height: 16px; }
+main .study-list-head button.ghost { min-height: 40px; }
+
+/* Who can see the set, and the button to share it or stop. */
+.study-share { display: flex; align-items: center; gap: 14px; max-width: 760px; margin-top: 20px; padding: 14px 0; border-block: 1px solid var(--line); }
+.study-share > .ico { flex: none; width: 22px; height: 22px; color: var(--muted); }
+.study-share.is-shared > .ico { color: var(--good); }
+.study-share p { flex: 1; margin: 0; font-size: var(--text-sm); color: var(--muted); }
+.study-share strong { display: block; color: var(--text); font-size: var(--text-md); font-weight: 600; }
+main .study-share button { flex: none; min-height: 44px; }
+@media (max-width: 600px) {
+    .study-share { flex-wrap: wrap; }
+    main .study-share button { width: 100%; }
+}
+.folder-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; }
+.folder-fields input[type="color"] { width: 64px; height: var(--control-h, 36px); padding: 3px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; }
+.folder-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+main button.folder-card { display: grid; justify-items: start; align-content: start; gap: 4px; width: 100%; height: 100%; min-height: 116px; padding: 16px; border: 1px solid var(--line); border-top: 5px solid var(--folder); background: var(--surface); color: var(--text); text-align: left; white-space: normal; }
+main button.folder-card:hover { border-color: var(--folder); background: color-mix(in srgb, var(--folder) 7%, var(--surface)); }
+.folder-card .ico, .folder-title .ico { width: 26px; height: 26px; color: var(--folder); fill: color-mix(in srgb, var(--folder) 25%, transparent); }
+.folder-card strong { overflow-wrap: anywhere; }
+.folder-card span { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+.folder-title { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.study-list-head:has(.folder-title) { flex-wrap: wrap; }
+#study-folder-pick label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: var(--text-sm); font-weight: 600; }
+#study-folder-pick select { width: auto; max-width: 200px; }
+.quiz-range { grid-column: 1 / -1; display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.quiz-range legend { padding: 0; font-size: var(--text-sm); font-weight: 600; }
+.quiz-range > div { display: grid; grid-template-columns: repeat(2, minmax(0, 140px)); gap: 12px; }
+.study-group { margin: 0 0 14px; font-size: var(--text-lg); }
+.stack-grid + .study-group { margin-top: 48px; }
+
+/* Whether sets are saved to the account. */
+.cloud-pill { display: inline-flex; align-items: stretch; min-height: 42px; max-width: 100%; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); font-size: var(--text-sm); color: var(--muted); overflow: hidden; }
+.cloud-pill > span { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 14px; line-height: 1.3; }
+.cloud-pill > span::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.cloud-pill.good > span::before { background: var(--good); }
+.cloud-pill.warn > span::before { background: var(--accent); }
+.cloud-pill.busy > span::before { background: var(--sky); }
+main .cloud-pill button { flex: none; height: auto; min-height: 0; padding: 0 14px; border: 0; border-left: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; color: var(--text); font-size: var(--text-sm); }
+main .cloud-pill button:hover:not(:disabled) { background: var(--surface-2); }
+main .cloud-pill button:active { transform: none; }
+main .cloud-pill button:focus-visible { outline-offset: -3px; }
+.cloud-pill button .ico { width: 16px; height: 16px; color: var(--muted); }
+.cloud-pill.busy button .ico { animation: cloud-spin 1s linear infinite; }
+@keyframes cloud-spin { to { transform: rotate(360deg); } }
+@media (max-width: 600px) {
+    .study-toolbar .search-field, main .study-toolbar .search-field input { max-width: none; }
+    .cloud-pill { width: 100%; min-height: 44px; }
+    .cloud-pill > span { flex: 1; }
+}
+
+/* Home: sets as stacks of cards. */
+.stack-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr)); gap: 36px 24px; list-style: none; }
+.stack {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--card-edge);
+    border-radius: 4px;
+    box-shadow: var(--e1), var(--b1), var(--e2), var(--b2), var(--e3), var(--b3);
+}
+.stack:hover { border-color: var(--muted); }
+main .stack-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px 8px;
+    border-bottom: 2px solid var(--card-rule);
+    font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+}
+.stack-head span:last-child { flex: none; }
+.stack h3 {
+    flex: 1;
+    min-height: 96px;
+    padding: 0 16px;
+    background: repeating-linear-gradient(transparent 0 31px, var(--card-line) 31px 32px);
+}
+main button.stack-open {
+    display: block;
+    width: 100%;
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: 600 21px/32px var(--head);
+    text-align: left;
+    white-space: normal;
+}
+main button.stack-open:active { transform: none; }
+.stack-open::after { content: ""; position: absolute; inset: 0; border-radius: 4px; }
+main button.stack-open:focus-visible { outline: none; }
+.stack-open:focus-visible::after { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.stack-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; font-size: var(--text-sm); color: var(--muted); }
+.stack-foot span { overflow-wrap: anywhere; }
+main .stack-foot button { position: relative; flex: none; height: 44px; min-height: 44px; }
+.study-blank { max-width: 460px; padding: 0 20px 20px; background: var(--surface); border: 1px solid var(--card-edge); border-radius: 4px; }
+.study-blank h3 { margin: 0 -20px 16px; padding: 12px 20px 10px; border-bottom: 2px solid var(--card-rule); font-size: var(--text-lg); }
+.study-blank button { margin-top: 16px; }
+.study-form > p, .study-form > .form-actions, .study-form > .image-preview { margin: 0; }
+main form.study-form:not(#event-form) > :is(.form-actions, .image-preview) { flex-basis: 100%; }
+.image-preview { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.image-preview:empty { display: none; }
+.image-preview img { max-width: 220px; max-height: 160px; border-radius: 4px; border: 1px solid var(--line); object-fit: contain; background: #fff; }
+main .study-form .form-actions button { height: 44px; min-height: 44px; }
+
+/* Inside a set: one ruled sheet, numbers in the margin, question left and answer right. */
+.card-rows { list-style: none; background: var(--surface); border: 1px solid var(--card-edge); border-top: 2px solid var(--card-rule); border-radius: 4px; }
+.card-rows li + li { border-top: 1px solid var(--card-line); }
+.card-row, main button.card-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 4px 16px;
+    width: 100%;
+    height: auto;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font: 400 var(--text-md)/1.45 var(--sans);
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+main button.card-row:hover { background: var(--surface-2); }
+main button.card-row:active { transform: none; }
+main button.card-row:focus-visible { outline-offset: -2px; }
+.row-number { color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-question { font-weight: 600; }
+.row-question small { display: block; font-size: var(--text-sm); font-weight: 400; color: var(--muted); }
+.card-row img { width: 72px; height: 54px; object-fit: contain; background: #fff; border: 1px solid var(--line); }
+
+/* Review: one index card. The text sits on the ruled lines, so everything inside is a multiple of 32px. */
+.review-wrap { max-width: 640px; margin-top: 12px; }
+.review-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); }
+main button.flip-card { display: block; width: 100%; height: auto; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; text-align: left; white-space: normal; perspective: 1400px; }
+main button.flip-card:hover, main button.flip-card:active { background: none; transform: none; }
+main button.flip-card:focus-visible { outline-offset: 4px; }
+.flip-inner { display: grid; min-height: 364px; transform-style: preserve-3d; transition: transform .42s var(--ease); }
+.flipped .flip-inner { transform: rotateY(180deg); }
+.flip-face {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--card-edge);
+    border-radius: 4px;
+    box-shadow: var(--shadow);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.flip-face.back { transform: rotateY(180deg); }
+.flip-head { display: flex; justify-content: space-between; padding: 0 20px; border-bottom: 2px solid var(--card-rule); font-size: var(--text-sm); line-height: 40px; color: var(--muted); }
+
+/* The answer side is blank, like the back of a real card. */
+.flip-face.back .flip-head { border-bottom-color: transparent; }
+.flip-body { flex: 1; display: block; padding: 0 20px 32px; }
+.front .flip-body { background: repeating-linear-gradient(transparent 0 31px, var(--card-line) 31px 32px); }
+.flip-text, .flip-sub { display: block; overflow-wrap: anywhere; line-height: 32px; }
+.flip-text { font-variant-numeric: lining-nums; font-family: var(--head); font-size: var(--text-xl); font-weight: 600; }
+.flip-sub { font-size: var(--text-md); font-weight: 400; color: var(--muted); }
+.flip-body img { display: block; max-width: 100%; height: 192px; object-fit: contain; }
+.flip-hint { padding: 0 20px; font-size: var(--text-sm); line-height: 40px; color: var(--muted); }
+@media (hover: none) { .review-keys { display: none; } }
+@media (prefers-reduced-motion: reduce) { .flip-inner { transition: none; } }
+
+/* The two piles: buttons during a review, totals after it. */
+.piles, .pile-totals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 18px 0 22px; }
+main button.pile, .pile-totals > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: auto;
+    min-height: 60px;
+    padding: 8px 16px;
+    border: 1px solid var(--card-edge);
+    border-top: 3px solid var(--pile);
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--text);
+    font: 600 var(--text-md)/1.2 var(--sans);
+    text-align: left;
+    white-space: normal;
+    box-shadow: var(--e1), var(--b1), var(--e2), var(--b2), var(--e3), var(--b3);
+}
+.pile-learning { --pile: var(--accent); }
+.pile-got { --pile: var(--good); }
+main button.pile:hover:not(:disabled) { background: var(--surface-2); }
+main button.pile:disabled { opacity: 1; color: var(--muted); }
+main button.pile[aria-pressed="true"] { border-color: var(--pile); }
+.pile b, .pile-totals dd { font: 700 var(--text-xl) var(--head); font-variant-numeric: lining-nums tabular-nums; }
+
+/* Quiz and results: one test paper with numbers in the margin. */
+.paper, main form.paper { display: block; max-width: 800px; margin: 12px 0 0; background: var(--surface); border: 1px solid var(--card-edge); border-radius: 4px; }
+.paper-head { padding: 20px 24px 14px; border-bottom: 2px solid var(--card-rule); }
+.paper-head h3 { font-size: var(--text-xl); overflow-wrap: anywhere; }
+main form.quiz-setup { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; padding: 0 24px 24px; }
+.quiz-setup .paper-head { grid-column: 1 / -1; margin: 0 -24px; }
+.quiz-setup label { display: grid; gap: 6px; font-size: var(--text-sm); font-weight: 600; }
+.quiz-setup label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 400; font-size: var(--text-md); }
+.quiz-setup button { grid-column: 1 / -1; justify-self: start; height: 48px; min-width: 150px; font-size: var(--text-md); }
+main .quiz-progress { position: sticky; top: 60px; z-index: 2; padding: 10px 24px; background: var(--surface); border-bottom: 1px solid var(--card-line); font-size: var(--text-sm); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.paper-items { list-style: none; padding: 0 24px; }
+.paper-items > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); padding: 24px 0; }
+.paper-items > li + li { border-top: 1px solid var(--card-line); }
+.paper-number, .paper-items legend, .paper-items h4 { font: 600 var(--text-lg)/1.4 var(--head); font-variant-numeric: lining-nums; }
+.paper-number { color: var(--muted); }
+.paper-items fieldset { min-width: 0; border: 0; }
+.paper-items legend { float: left; width: 100%; padding: 0; margin-bottom: 8px; }
+.paper-items legend + * { clear: both; }
+.paper-items :is(legend, h4, p, label) { overflow-wrap: anywhere; }
+.paper-items img { display: block; max-width: 100%; max-height: 220px; margin: 8px 0; border: 1px solid var(--line); background: #fff; }
+.quiz-option { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; line-height: 28px; cursor: pointer; }
+main .quiz-option input { position: absolute; width: 28px; height: 28px; margin: 0; opacity: 0; cursor: pointer; }
+.quiz-letter { flex: none; width: 28px; height: 28px; border: 1.5px solid var(--muted); border-radius: 50%; font-size: var(--text-sm); font-weight: 600; line-height: 25px; text-align: center; }
+.quiz-option:hover .quiz-letter { border-color: var(--text); background: var(--surface-2); }
+.quiz-option input:checked + .quiz-letter { background: var(--text); border-color: var(--text); color: var(--surface); }
+.quiz-option input:checked ~ span:last-child { font-weight: 600; }
+.quiz-option input:focus-visible + .quiz-letter { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+main .paper-items input.quiz-line { width: 100%; max-width: 460px; height: 44px; padding: 0 2px; border: 0; border-bottom: 1.5px solid var(--muted); border-radius: 0; background: transparent; box-shadow: none; font-size: 18px; }
+main .paper-items input.quiz-line:focus { border-bottom-color: var(--card-rule); box-shadow: 0 1.5px 0 var(--card-rule); outline: none; }
+.paper-foot { padding: 0 24px 24px 60px; }
+.paper-foot button { height: 48px; min-width: 150px; font-size: var(--text-md); }
+
+/* The marked paper. */
+.paper-marked { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+main .paper-score { flex: none; text-align: right; }
+.paper-score strong { display: block; padding: 0 4px 2px; border-bottom: 4px double currentColor; color: var(--card-rule); font: 700 40px/1 var(--head); font-variant-numeric: lining-nums; }
+.paper > .study-main-actions { padding: 0 24px; }
+.is-right { --mark: var(--good); }
+.is-wrong { --mark: var(--alert); }
+main .paper-given { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; color: var(--text); }
+.paper-given .ico { flex: none; margin-top: 2px; color: var(--mark); stroke-width: 3; }
+.paper-given s { text-decoration-color: var(--mark); }
+main .paper-correction { margin: 4px 0 0 28px; color: var(--text); }
+.paper-items .hint { margin-top: 6px; }
+li:is(.is-right, .is-wrong) .hint { margin-left: 28px; }
+@media (max-width: 760px) {
+    /* main clips sideways overflow on phones, which would stop the answered count from sticking. */
+    main:has(#quiz-progress) { overflow-x: clip; }
+    .stack h3 { min-height: 64px; }
+    .stack-grid { gap: 32px; }
+    .study-main-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+    .study-main-actions button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+    .study-main-actions button { min-width: 0; height: auto; min-height: 48px; padding: 6px 12px; line-height: 1.2; white-space: normal; }
+    .card-row, main button.card-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; }
+    .row-answer { grid-column: 2; }
+    .card-row img { grid-column: 3; grid-row: 1 / span 2; }
+    .flip-inner { min-height: 300px; }
+    main form.quiz-setup { grid-template-columns: 1fr; padding: 0 16px 20px; }
+    .quiz-setup .paper-head { margin: 0 -16px; }
+    .quiz-setup button { justify-self: stretch; }
+    .paper-head, main .quiz-progress { padding-left: 16px; padding-right: 16px; }
+    .paper-items, .paper > .study-main-actions { padding-left: 16px; padding-right: 16px; }
+    .paper-items > li { grid-template-columns: 30px minmax(0, 1fr); }
+    .paper-foot { padding: 0 16px 20px; }
+    .paper-foot button { width: 100%; }
+    .paper-score strong { font-size: 34px; }
+}
+@media (max-width: 760px), (pointer: coarse) {
+    main .cloud-pill button { min-height: 44px; min-width: 44px; }
+}

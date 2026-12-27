@@ -1,5 +1,5 @@
 /* Tailwind for the pages drawn with shadcn/ui. Its page-wide reset is left out so pages not moved yet keep their look, and
-   utilities are marked important because assets/styles/style.css is not in a layer and would otherwise win. */
+   utilities are marked important because the portal's own stylesheets are not in a layer and would otherwise win. */
 @layer theme, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source("./") important;

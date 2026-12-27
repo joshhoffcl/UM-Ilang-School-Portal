@@ -1,0 +1,92 @@
+/* Colours, sizes, fonts and shadows of the whole portal, as variables. Light and dark mode (data-theme on <html>) give them
+   different values, so every stylesheet that uses them works in both. */
+
+/* Light theme (default): every colour, radius and shadow used across the app. */
+:root {
+    --bg: #f6f6f8;
+    --surface: #ffffff;
+    --surface-2: #f1f1f4;
+    --text: #1d1b20;
+    --muted: #5f5b66;
+    --line: #dcdbe2;
+    --primary: #a51c30;
+    --on-primary: #ffffff;
+    --btn: #a51c30;
+    --btn-hover: #7f1424;
+    --on-btn: #ffffff;
+    --news: #2f2a6b;
+    --accent: #f4b63f;
+    --accent-bright: #f9c74f;
+    --accent-ink: #4a3300;
+    --brand: #a51c30;
+    --sky: #1f78d1;
+    --alert: #c4302a;
+    --good: #1f7346;
+    --warn: #9a5b00;
+    --side-top: #8b1a2e;
+    --side-bottom: #6a1222;
+    --side-text: #ececf0;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --radius-xs: 6px;
+    --shadow: 0 1px 0 rgba(29, 27, 32, .05), 0 10px 26px -12px rgba(29, 27, 32, .2);
+    --shadow-lift: 0 2px 0 rgba(29, 27, 32, .07), 0 18px 34px -14px rgba(29, 27, 32, .3);
+    --head: "Zilla Slab", Rockwell, Georgia, serif;
+    --sans: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --control-h: 42px;
+    --ease: cubic-bezier(.2, 0, 0, 1);
+
+    /* Design scale shared by every page. New and updated rules use these instead of raw numbers. */
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-md: 16px;
+    --text-lg: 20px;
+    --text-xl: 26px;
+    --radius-lg: 16px;
+    --dur-fast: .15s;
+    --dur-base: .22s;
+    --dur-slow: .36s;
+    --focus-ring: var(--primary);
+    --error-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E");
+    color-scheme: light;
+}
+
+/* Dark theme: the same variables with dark values. */
+:root[data-theme="dark"] {
+    --bg: #131316;
+    --surface: #1d1d22;
+    --surface-2: #27272e;
+    --text: #f0eff2;
+    --muted: #a9a6b0;
+    --line: #393842;
+    --primary: #f0eff2;
+    --on-primary: #1d1b20;
+    --btn: #c02a40;
+    --btn-hover: #a82238;
+    --news: #a5a8ff;
+    --accent: #f9c74f;
+    --accent-bright: #f9c74f;
+    --accent-ink: #3b2700;
+    --brand: #f0eff2;
+    --sky: #4c9dff;
+    --alert: #ff6b61;
+    --good: #5fca8c;
+    --warn: #f2b84b;
+    --side-top: #1d1d22;
+    --side-bottom: #131316;
+    --side-text: #c4c1cb;
+    --shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 12px 28px -14px rgba(0, 0, 0, .7);
+    --shadow-lift: 0 2px 0 rgba(0, 0, 0, .3), 0 20px 36px -14px rgba(0, 0, 0, .8);
+    color-scheme: dark;
+}
+
+/* Phones: taller buttons and fields. */
+@media (max-width: 760px) {
+    :root { --control-h: 44px; }
+}

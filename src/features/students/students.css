@@ -1,0 +1,14 @@
+/* Student Accounts. The list and the open record use the shared workspace (.ws in src/styles/components.css). */
+main button.st-row { grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--space-3); }
+.st-row-text { display: grid; gap: 2px; min-width: 0; }
+.st-avatar { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; flex: none; }
+.st-initials { display: grid; place-items: center; background: color-mix(in srgb, var(--text) 12%, var(--surface)); color: var(--primary); font: 600 var(--text-sm) var(--sans); }
+.st-head { display: flex; align-items: center; gap: var(--space-4); }
+.st-photo { width: 64px; height: 64px; flex: none; border-radius: var(--radius); border: 1px solid var(--line); object-fit: cover; }
+.st-photo.st-initials { font-size: var(--text-lg); }
+.st-inline { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.st-inline input { flex: 1 1 160px; max-width: 240px; }
+
+/* A temporary password, hidden until its eye button is pressed. */
+.secret { display: inline-flex; align-items: center; gap: 4px; }
+.secret code { min-width: 11ch; }

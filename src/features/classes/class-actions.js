@@ -1,7 +1,7 @@
 // class-actions.js: the one click handler for the whole Classes page; it calls the functions in the other files.
 
 // ======================================================================
-// 7. Click handling
+// Click handling
 // ======================================================================
 // One click listener for the whole Classes page. Buttons say what they do with data-* attributes
 // (e.g. data-delete-class="<id>"), so content redrawn with innerHTML needs no new listeners.

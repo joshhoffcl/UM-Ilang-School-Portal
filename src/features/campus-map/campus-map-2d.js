@@ -290,7 +290,7 @@ function drawMap() {
                 </pattern>
                 ${Array.from(turns, function (turn) { return `<pattern id="fm-tiles-${turn}" href="#fm-tiles" patternTransform="rotate(${turn})"></pattern>`; }).join("")}
                 ${Object.keys(MAP_TREES).map(function (kind, i) {
-                    // The variable, unlike a rule in style.css, reaches the copies in every browser.
+                    // The variable, unlike a rule in campus-map.css, reaches the copies in every browser.
                     return `<g id="fm-tree-${kind}" class="fm-tree">${["day", "night"].map(function (time, n) {
                         return `<image href="${mapTreePictures[i][n]}" x="-1.22" y="-1.22" width="2.88" height="2.88" visibility="var(--fm-${time})"></image>`;
                     }).join("")}</g>`;
@@ -345,7 +345,7 @@ function mapPaint() {
     mapTip();
 }
 
-// Moves a mark on the drawing to another place: the new one fades in while the old one fades out (style.css).
+// Moves a mark on the drawing to another place: the new one fades in while the old one fades out (campus-map.css).
 function mapMark(name, shape) {
     const old = document.querySelector("#map-box " + name);
     if ((old.getAttribute("d") || "") === shape) {
@@ -371,7 +371,7 @@ function mapFitScale(size) {
     return Math.min(size.w / MAP_W, size.h / MAP_H);
 }
 
-// What the map opens at: all of it. On a narrow page, where style.css makes it taller than its own shape, it opens at its
+// What the map opens at: all of it. On a narrow page, where campus-map.css makes it taller than its own shape, it opens at its
 // full height and its left edge instead, to be dragged sideways.
 function mapStart(size) {
     const beside = size.w < document.getElementById("map-wrap").clientWidth;  // the details are next to it, not under it
@@ -553,7 +553,7 @@ function mapPull(from, to, factor) {
 
 // Drag, pinch, scroll, tap and keyboard focus. While the map's full height is in view, one finger up or down scrolls the
 // page as usual and only sideways moves the map; zoomed in further, it moves the map every way (touch-action in
-// style.css). A plain scroll wheel always scrolls the page.
+// campus-map.css). A plain scroll wheel always scrolls the page.
 function mapListen() {
     const box = document.getElementById("map-box");
     const down = new Map();  // where each pressed finger or the mouse is

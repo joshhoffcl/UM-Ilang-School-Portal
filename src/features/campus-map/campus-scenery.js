@@ -1,7 +1,7 @@
 // campus-scenery.js: what is around the buildings on the campus map: the ground with its paths, the parking area and the
 // field, the trees and hedges, the fences and the benches, traced by eye from the picture in "UM campus layout.pdf" in the
 // same measure as campus-places.js. The flat map (campus-map-2d.js) and the 3D view (campus-map-3d-model.js) are both made
-// from this, so they always match. Colours are the --fm- variables in style.css.
+// from this, so they always match. Colours are the --fm- variables in campus-map.css.
 
 // Trees as [x, y, radius]: the belts along the edges, then the three that stand alone.
 const MAP_BELTS = [
@@ -71,7 +71,7 @@ function mapScatter(count, size) {
 }
 
 // The ground as SVG: lawn, driveway, paths, paving, the parking area and the field. The 3D view turns the same drawing into
-// its ground, which is why every colour is an attribute here and not a rule in style.css.
+// its ground, which is why every colour is an attribute here and not a rule in campus-map.css.
 function mapGround() {
     // Blades of grass and grains of sand: short strokes in a square that repeats.
     const blades = function (from, to, size) {

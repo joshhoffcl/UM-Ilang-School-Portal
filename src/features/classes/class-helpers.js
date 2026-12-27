@@ -1,8 +1,5 @@
-// class-helpers.js: class codes, icons, colours, dates, roles and other small pieces of the Classes page.
+// class-helpers.js: class codes, colours, due dates, roles and other small pieces of the Classes page.
 
-// ======================================================================
-// 2. Small helpers
-// ======================================================================
 // Makes a random 6-character class code. Leaves out look-alike characters (0/O, 1/I) so codes are easy to read aloud.
 function makeCode() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -12,12 +9,6 @@ function makeCode() {
     }).join("");
 }
 
-
-// Returns an SVG icon from the sprite in index.html, e.g. classIcon("trash").
-function classIcon(name) {
-    return `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
-}
-
 // Picks a stable colour theme for a class or subject from its id, so it always gets the same colour.
 function classTone(id) {
     let hash = 0;
@@ -25,23 +16,6 @@ function classTone(id) {
         hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
     }
     return "ctone-" + (hash % CLASS_TONES);
-}
-
-// Two-letter initials for avatars: first letters of the first two words, or the first two letters of one word.
-function classInitials(name) {
-    const words = String(name || "?").trim().split(/\s+/).filter(Boolean);
-    const letters = words.length > 1 ? words[0][0] + words[1][0] : (words[0] || "?").slice(0, 2);
-    return letters.toUpperCase();
-}
-
-// "1 task", "3 tasks", "2 classes": a number with its word, plural when needed.
-function classPlural(count, word) {
-    return count + " " + word + (count === 1 ? "" : /s$/.test(word) ? "es" : "s");
-}
-
-// Today's date as YYYY-MM-DD in the user's own time zone.
-function classTodayString() {
-    return new Date().toLocaleDateString("en-CA");
 }
 
 // Whole days from today until a YYYY-MM-DD date (negative when the date has passed).
@@ -72,11 +46,6 @@ function classDue(dateString) {
         return { key: "soon", label: "Due in " + days + " days", badge: "new", days: days };
     }
     return { key: "later", label: "Due " + classNiceDate(dateString), badge: "new", days: days };
-}
-
-// Formats YYYY-MM-DD as a readable date, e.g. "Dec 4, 2026".
-function classNiceDate(dateString) {
-    return new Date(dateString + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }
 
 // The small month/day block shown on the left of a task.
@@ -119,32 +88,7 @@ function classRoleBadge(item) {
     return `<span class="badge ${styles[classRoleOf(item)]}">${safe(classRoleLabel(item))}</span>`;
 }
 
-// A centred message box for empty and error states, with an optional button.
-function classState(kind, icon, title, text, action) {
-    return `
-        <div class="class-state ${kind}">
-            ${classIcon(icon)}
-            <strong>${title}</strong>
-            <p>${text}</p>
-            ${action || ""}
-        </div>
-    `;
-}
-
-// Grey placeholder shapes shown while data loads: "cards" for the class grid, "rows" for lists.
-function classSkeleton(kind, count) {
-    const items = [];
-    for (let i = 0; i < count; i++) {
-        items.push(kind === "cards"
-            ? `<div class="class-card is-skeleton"><span class="sk sk-band"></span><span class="sk sk-line w70"></span><span class="sk sk-line w40"></span></div>`
-            : `<span class="sk sk-row"></span>`);
-    }
-    return kind === "cards"
-        ? `<div class="class-grid" aria-hidden="true">${items.join("")}</div>`
-        : `<div class="sk-rows" aria-hidden="true">${items.join("")}</div>`;
-}
-
-// A stacked progress bar with a legend. Each part is { key, label, value }; key picks the colour (.k-* in style.css).
+// A stacked progress bar with a legend. Each part is { key, label, value }; key picks the colour (.k-* in classes.css).
 function classBar(label, parts) {
     const total = parts.reduce(function (sum, part) { return sum + part.value; }, 0);
 

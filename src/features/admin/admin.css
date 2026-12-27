@@ -1,0 +1,48 @@
+/* User Management and the activity logs. */
+.um-search { max-width: 520px; margin: var(--space-5) 0 var(--space-4); }
+.um-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); align-items: start; }
+@media (max-width: 1080px) { .um-grid { grid-template-columns: 1fr; } }
+.um-list { margin: 0; padding: 0; list-style: none; }
+.um-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.um-row + .um-row { border-top: 1px solid var(--line); }
+.um-who { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.um-who strong { font-size: var(--text-md); }
+.um-login { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.um-tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 45%; }
+.um-menu { position: relative; flex: none; }
+.um-popover {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 20;
+    min-width: 170px; padding: 4px;
+    display: grid;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface); box-shadow: var(--shadow-lift);
+}
+main .um-popover button {
+    justify-content: flex-start; height: 36px; padding: 0 10px;
+    background: none; color: var(--text); font-weight: 500;
+}
+main .um-popover button.is-danger { color: var(--alert); }
+main .um-popover button:hover, main .um-popover button:focus-visible { background: var(--surface-2); }
+.um-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.um-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.um-perm-group { display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.um-perm-group h4 { margin: 0; font: 600 var(--text-sm) var(--sans); }
+.app-dialog-form label.um-perm { display: flex; align-items: flex-start; gap: 10px; font-weight: 500; }
+.um-perm small { display: block; margin-top: 2px; font-weight: 400; }
+.um-failed { margin: 0; padding-left: 18px; color: var(--alert); font-size: var(--text-sm); }
+@media (max-width: 640px) {
+    .um-fields { grid-template-columns: 1fr; }
+    .um-row { flex-wrap: wrap; }
+    .um-tags { max-width: none; justify-content: flex-start; order: 3; flex-basis: 100%; }
+}
+
+/* Activity logs: the filters above the table (also on the Activity log tab of a class). */
+.log-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: var(--space-3) 0; }
+.log-toolbar > label { display: grid; gap: 4px; font-size: var(--text-sm); font-weight: 600; }
+.log-toolbar .search-field { flex: 1 1 220px; }
+main .log-toolbar select { width: auto; flex: 0 1 180px; }
+@media (max-width: 760px) {
+    main .log-toolbar select { flex: 1 1 100%; }
+    .log-date { flex: 1 1 130px; }
+    .um-login { white-space: normal; overflow-wrap: anywhere; }
+}

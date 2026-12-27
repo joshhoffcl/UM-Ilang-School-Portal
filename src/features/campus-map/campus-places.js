@@ -1,5 +1,5 @@
 // campus-places.js: every place named on the official campus layout, and where it is. The flat map, the 3D view and the
-// search all read this one list, so a place is never in two different spots; tests/logic.test.js checks it (in Node the
+// search all read this one list, so a place is never in two different spots; tests/campus-map.test.js checks it (in Node the
 // same names are exported). What the buildings look like is in campus-buildings.js, and the ground and the trees around
 // them in campus-scenery.js.
 //

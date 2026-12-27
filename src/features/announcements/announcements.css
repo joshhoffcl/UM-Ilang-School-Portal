@@ -1,0 +1,81 @@
+/* Announcements: the posts of a class, the feed, the school photos and the Make a post dialog. */
+
+/* Posts of a class. */
+main .cw-ann .icon-btn .ico { width: 18px; height: 18px; }
+.cw-ann { position: relative; margin-top: 10px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--surface-2); border: 1px solid var(--line); }
+.cw-ann.pinned { border-color: color-mix(in srgb, var(--accent) 70%, var(--line)); }
+.cw-ann-top { display: flex; align-items: flex-start; gap: 10px; }
+.cw-ann-top > div { flex: 1; min-width: 0; }
+.cw-ann-top h4 { font: 600 var(--text-md) var(--head); word-break: break-word; }
+.cw-ann-icon { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--text) 14%, transparent); color: var(--primary); }
+.cw-ann-icon .ico { width: 17px; height: 17px; }
+.cw-ann .badge { margin-top: 8px; }
+.cw-ann p { margin-top: 8px; font-size: var(--text-sm); white-space: pre-line; word-break: break-word; }
+
+/* Edit and delete go under a long title; a lone delete button stays beside it. */
+.cw-ann-top:has(.ghost) { flex-wrap: wrap; }
+.cw-ann-top:has(.ghost) > div { flex-basis: calc(100% - 42px); }
+.cw-ann-top .ghost { margin-left: auto; }
+main .cw-ann button.icon-btn { width: 32px; height: 32px; padding: 0; margin: 0 -6px 0 0; }
+.feed { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+
+/* Announcements feed. */
+.feed-item { padding: var(--space-4) 2px; border-bottom: 1px solid var(--line); }
+.feed-item:last-child { border-bottom: 0; }
+.feed-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.feed-item h4 { margin: 6px 0 0; }
+main button.feed-open {
+    display: inline; height: auto; padding: 0; border-radius: var(--radius-xs);
+    background: none; color: var(--text); box-shadow: none;
+    font: 700 var(--text-md)/1.3 var(--sans); text-align: left; overflow-wrap: anywhere;
+}
+main button.feed-open:hover { background: none; color: var(--primary); text-decoration: underline; filter: none; }
+.feed-meta { margin: 2px 0 0; font-size: var(--text-sm); }
+.feed-full { margin-top: var(--space-3); color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.feed-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: var(--space-2); }
+main .feed-actions button { height: 32px; padding: 0 12px; font-size: var(--text-sm); }
+.feed-item[data-kind="announcement"] .feed-kind { --kind: var(--news); }
+.feed-item[data-kind="assignment"] .feed-kind { --kind: var(--sky); }
+.feed-item[data-kind="change"] .feed-kind { --kind: var(--warn); }
+.feed-kind { text-transform: none; border-color: color-mix(in srgb, var(--kind) 35%, var(--line)); background: color-mix(in srgb, var(--kind) 10%, var(--surface)); }
+.feed-pin { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); font: 700 var(--text-xs) var(--sans); }
+.feed-pin .ico { width: 15px; height: 15px; }
+.feed-item.is-pinned { padding-inline: 12px; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 4%, transparent); }
+
+/* School photos above the announcements: they cross-fade in place, so nothing on the page moves. */
+.school-banner { position: relative; aspect-ratio: 1600 / 500; max-height: 260px; width: 100%; margin-bottom: var(--space-4); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.school-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .9s var(--ease); }
+.school-banner img.active { opacity: 1; }
+.banner-controls { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; padding: 0 4px; border-radius: 999px; background: rgba(0, 0, 0, .6); }
+main button.banner-dot, main button.banner-dot:hover { width: 26px; height: 32px; min-height: 0; padding: 0; background: none; filter: none; }
+.banner-dot::before { content: ""; width: 9px; height: 9px; border: 1.5px solid #fff; border-radius: 50%; }
+.banner-dot[aria-pressed="true"]::before { background: #fff; }
+main button.banner-play, main button.banner-play:hover { height: 32px; min-height: 0; padding: 0 10px; background: none; color: #fff; font-size: var(--text-xs); filter: none; }
+.school-banner button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+@media (max-width: 760px) { .school-banner { aspect-ratio: 16 / 7; } }
+@media (prefers-reduced-motion: reduce) { .school-banner img { transition: none; } }
+@media (min-width: 1101px) {
+    /* On the Announcements page the banner takes room, so the two panes keep a useful height and the page scrolls. */
+    main:has(> .school-banner) { height: auto; min-height: 0; }
+    main:has(> .school-banner) > .split { flex: none; height: calc(100dvh - 130px); min-height: 460px; }
+    /* Accounts that cannot post: a short list on the left and the full feed on the right; one full feed on small screens. */
+    .split-60:has(> .feed-wall) { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .feed-brief :is(.caption, .caption-more, .post-images, .file-list) { display: none; }
+}
+@media (max-width: 1100px) { .feed-wall { display: none; } }
+
+/* Posting options and the Make a post dialog. */
+main button.post-main { width: 100%; height: auto; min-height: 46px; margin-top: var(--space-3); padding: 8px 16px; white-space: normal; }
+.post-options { display: grid; gap: var(--space-2); margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+main button.post-option { width: 100%; height: auto; min-height: 56px; padding: 10px 14px; justify-content: flex-start; gap: var(--space-3); text-align: left; white-space: normal; }
+.post-option span { display: grid; gap: 1px; }
+.post-option small { color: var(--muted); font-size: var(--text-sm); font-weight: 400; }
+.post-option .ico { flex: none; width: 20px; height: 20px; color: var(--primary); }
+@media (max-width: 1100px) {
+    /* Stacked layout: the post button goes above the feed, and the dialog's own type menu replaces the option list. */
+    .split-60 > :last-child:has(.post-main) { order: -1; }
+    .split-60 .post-options, .split-60 #post-heading + .hint { display: none; }
+}
+.post-fields { display: grid; gap: 14px; }
+.post-fields label.check { display: flex; align-items: center; gap: 8px; }
+.post-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

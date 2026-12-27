@@ -1,7 +1,7 @@
 // class-list.js: the class list, creating a class, its grade level, and joining with a code.
 
 // ======================================================================
-// 3. Class list page
+// Class list page
 // ======================================================================
 // Draws the Classes page. Teachers get the class list with search and filters and their subjects; a student
 // goes straight to their class, or to the join form when they have none. Also clears any open workspace.

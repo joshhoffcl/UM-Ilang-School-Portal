@@ -28,8 +28,34 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@600;700&family=Source+Sans+3:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- All styles for the app. -->
-    <link rel="stylesheet" href="assets/styles/style.css">
+    <!-- Styles: the shared ones, then each feature's own. Order matters: of two rules with the same weight the later one wins.
+         phones.css adjusts everything before it. ui.css is built from the ui folder and stays last. -->
+    <link rel="stylesheet" href="src/styles/theme.css">
+    <link rel="stylesheet" href="src/styles/base.css">
+    <link rel="stylesheet" href="src/styles/motion.css">
+    <link rel="stylesheet" href="src/styles/layout.css">
+    <link rel="stylesheet" href="src/styles/forms.css">
+    <link rel="stylesheet" href="src/styles/components.css">
+    <link rel="stylesheet" href="src/styles/dialogs.css">
+    <link rel="stylesheet" href="src/features/auth/auth.css">
+    <link rel="stylesheet" href="src/features/dashboard/dashboard.css">
+    <link rel="stylesheet" href="src/features/planner/planner.css">
+    <link rel="stylesheet" href="src/features/announcements/announcements.css">
+    <link rel="stylesheet" href="src/features/notifications/notifications.css">
+    <link rel="stylesheet" href="src/features/events/events.css">
+    <link rel="stylesheet" href="src/features/schedules/schedules.css">
+    <link rel="stylesheet" href="src/features/classes/classes.css">
+    <link rel="stylesheet" href="src/features/attendance/attendance.css">
+    <link rel="stylesheet" href="src/features/assignments/assignments.css">
+    <link rel="stylesheet" href="src/features/students/students.css">
+    <link rel="stylesheet" href="src/features/study/study.css">
+    <link rel="stylesheet" href="src/features/campus-map/campus-map.css">
+    <link rel="stylesheet" href="src/features/lost-and-found/lost-and-found.css">
+    <link rel="stylesheet" href="src/features/tutoring/tutoring.css">
+    <link rel="stylesheet" href="src/features/reports/reports.css">
+    <link rel="stylesheet" href="src/features/admin/admin.css">
+    <link rel="stylesheet" href="src/features/settings/settings.css">
+    <link rel="stylesheet" href="src/styles/phones.css">
     <link rel="stylesheet" href="assets/ui/ui.css">
     <!-- Where to load three.js from when the 3D campus map asks for it (campus-map-3d.js). -->
     <script type="importmap">
@@ -337,7 +363,7 @@
     <script src="src/features/assignments/assignment-details.js"></script>
     <script src="src/features/assignments/assignment-scores.js"></script>
     <script src="src/features/attendance/attendance.js"></script>
-    <script src="src/features/co-teachers/co-teachers.js"></script>
+    <script src="src/features/classes/co-teachers.js"></script>
     <script src="src/features/announcements/post-sections.js"></script>
     <script src="src/features/announcements/class-announcements.js"></script>
     <script src="src/features/classes/class-actions.js"></script>
@@ -371,7 +397,7 @@
     <script src="src/features/planner/cork-board.js"></script>
     <script src="src/features/schedules/my-schedule.js"></script>
     <script src="src/features/admin/users.js"></script>
-    <script src="src/features/teachers/teacher-accounts.js"></script>
+    <script src="src/features/admin/teacher-accounts.js"></script>
     <script src="src/features/admin/activity-logs.js"></script>
     <script src="src/features/study/study-data.js"></script>
     <script src="src/features/study/study-folders.js"></script>

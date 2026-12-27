@@ -1,0 +1,74 @@
+/* Shared transitions and animations, the cross-fade of a theme switch, and less motion for users who ask for it. */
+@keyframes fade-up {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fade-in {
+    from { opacity: 0; }
+    to   { opacity: 1; }
+}
+
+input:focus, textarea:focus, select:focus {
+    transition: border-color .18s, box-shadow .18s;
+}
+
+/* Smooth colour changes, on hover, and when the theme switches in a browser that cannot fade the page as one picture. */
+*, *::before, *::after {
+    transition:
+        background-color .3s ease,
+        border-color .3s ease,
+        color .3s ease,
+        fill .3s ease,
+        stroke .3s ease,
+        box-shadow .3s ease;
+}
+
+button, a, input, textarea, select, .ico, svg {
+    transition:
+        background-color .3s ease,
+        border-color .3s ease,
+        color .3s ease,
+        fill .3s ease,
+        stroke .3s ease,
+        box-shadow .3s ease,
+        transform .15s ease,
+        opacity .2s ease;
+}
+
+/* What is inside an icon takes its colour from the icon. The drawing of the campus changes in one step: if each of its
+   thousand parts faded by itself, the page would stand still meanwhile. */
+symbol, symbol * { transition: none; }
+
+button:not(:disabled) {
+    transition: transform .12s ease, box-shadow .12s ease, background-color .2s ease,
+                color .2s ease, border-color .2s ease, filter .15s ease, opacity .15s ease;
+}
+button:not(:disabled):active { transform: scale(.98); transition-duration: .07s; }
+
+input, textarea, select {
+    transition: border-color .2s ease, box-shadow .2s ease, background-color .25s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* Turn off animations for users who ask for less motion. */
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* Page entrance: each top-level block of a page rises in, one after another.
+   "backwards" fill leaves no transform behind once it ends, so fixed-position children stay put. */
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+
+/* On phones the open record slides in from the side and the list rises back. (Rows don't animate:
+   search re-draws the list on every keystroke.) */
+@keyframes pane-in { from { opacity: 0; transform: translateX(16px); } }
+
+/* Theme switch: a short cross-fade of the whole page as one picture (switchTheme in theme.js). The parts of the page must not
+   fade under it as well, which held up the first switch on the campus map for half a second. */
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .3s; animation-timing-function: ease-in-out; }
+:root:active-view-transition,
+:root:active-view-transition *,
+:root:active-view-transition *::before,
+:root:active-view-transition *::after { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}

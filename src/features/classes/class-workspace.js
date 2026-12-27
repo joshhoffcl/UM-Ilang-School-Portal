@@ -1,7 +1,7 @@
 // class-workspace.js: opens one class, works out what the user may do in it, and switches its sections.
 
 // ======================================================================
-// 4. Class workspace
+// Class workspace
 // ======================================================================
 // Opens a class workspace. Works out what this user may do (the access object), builds the side menu
 // from that, and shows the requested section (Overview by default) and the announcements panel.

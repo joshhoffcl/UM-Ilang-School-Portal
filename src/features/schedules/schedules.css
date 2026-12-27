@@ -1,0 +1,111 @@
+/* My Schedule and the class schedules. */
+.schedule-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 10px; }
+.schedule-highlight {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 14px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+.schedule-highlight:not(.next) { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.schedule-highlight strong { font: 600 var(--text-md) var(--sans); }
+.schedule-highlight p { margin: 0; }
+.schedule-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    margin-top: 8px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+.schedule-item p { margin: 2px 0 0; }
+.schedule-item.current { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.schedule-item.finished { opacity: .6; }
+.schedule-pill {
+    align-self: flex-start;
+    flex: 0 0 auto;
+    margin-top: 4px;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    white-space: nowrap;
+}
+.schedule-item .schedule-pill { align-self: center; margin-top: 0; }
+.schedule-pill.now { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+#week-classes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 0 14px; align-items: start; }
+#week-classes > .empty { grid-column: 1 / -1; }
+#week-classes .schedule-item { flex-wrap: wrap; justify-content: flex-start; gap: 6px; }
+#week-classes .schedule-item > div { flex: 1 1 100%; min-width: 0; }
+.schedule-day { margin-top: 12px; }
+.schedule-day h5 { margin: 0; font-size: var(--text-sm); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.schedule-day.today h5 { color: var(--text); }
+.schedule-day.today h5::after { content: " · Today"; color: var(--accent); }
+
+/* Equal boxes in pairs, the calendar at the top right; a long one scrolls inside, so both sides stay level. */
+.ms-grid { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.ms-grid > .panel { min-width: 0; margin: 0; }
+@media (min-width: 1001px) {
+    .ms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ms-grid > .panel:not(.ms-wide) { height: 330px; overflow-y: auto; scrollbar-width: thin; }
+    .ms-grid > .panel:nth-child(-n+2) { height: 540px; }
+    .ms-wide { grid-column: 1 / -1; }
+}
+.ms-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.ms-bar h3 { flex: 1 1 220px; margin: 0; font: 600 var(--text-lg) var(--head); }
+.ms-nav { display: flex; align-items: center; gap: 6px; }
+.ms-pick { display: flex; align-items: center; gap: 8px; font-size: var(--text-sm); font-weight: 400; color: var(--muted); white-space: nowrap; }
+.ms-pick input { width: auto; }
+.ms-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin: 16px 0; }
+main button.ms-day {
+    height: auto; padding: 8px 4px; display: grid; gap: 2px;
+    border: 1px solid var(--line); background: var(--surface); color: var(--text);
+}
+main button.ms-day:hover { background: var(--surface-2); }
+main button.ms-day span { font-size: var(--text-xs); font-weight: 400; color: var(--muted); }
+main button.ms-day strong { font: 600 var(--text-md) var(--sans); }
+main button.ms-day i { min-height: 12px; font-style: normal; color: var(--primary); letter-spacing: 2px; line-height: 1; }
+main button.ms-day.is-today { border-color: var(--primary); }
+main button.ms-day.active { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+main button.ms-day.active span, main button.ms-day.active i { color: inherit; }
+.ms-timeline { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.ms-item { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: start; }
+.ms-when { padding-top: 12px; font-size: var(--text-sm); font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ms-card {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+    padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface);
+}
+.ms-card strong { flex: 1 1 100%; font-size: var(--text-md); }
+.ms-item.is-event .ms-card { background: var(--surface-2); border-style: dashed; }
+.ms-item.is-live .ms-card { border-color: var(--good); box-shadow: 0 0 0 3px color-mix(in srgb, var(--good) 14%, transparent); }
+.ms-item.is-past { opacity: .62; }
+@media (max-width: 640px) {
+    .ms-item { grid-template-columns: 1fr; gap: 4px; }
+    .ms-when { padding-top: 0; }
+    .ms-week { gap: 3px; }
+}
+
+/* Class schedules: forms on the left, timetables on the right. */
+.sched-teacher { margin-top: var(--space-4); }
+.sched-teacher h4 { margin: 0; font: 700 var(--text-md) var(--sans); }
+@media (min-width: 761px) { #schedule-list :is(th, td) { padding: 8px 10px; font-size: var(--text-sm); } }
+.sched-time { white-space: nowrap; }
+
+/* Schedule categories and the filters above the schedule list. */
+.category-list { display: grid; gap: 8px; margin: var(--space-3) 0; padding: 0; list-style: none; }
+.category-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+main .category-list input { flex: 1 1 220px; min-width: 0; }
+.category-list .badge { flex: 0 1 auto; }
+main form.category-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; max-width: none; margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--line); }
+.category-add label { flex: 1 1 220px; display: grid; gap: 6px; font-size: var(--text-sm); font-weight: 600; }
+.panel-head:has(.panel-filters) { flex-wrap: wrap; }
+.panel-filters { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 8px; min-width: 0; }
+main .panel-filters select { width: auto; min-width: 0; flex: 1 1 150px; }
+#schedule-list :is(th, td) { padding-inline: 8px; }

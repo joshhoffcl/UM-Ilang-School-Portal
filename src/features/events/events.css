@@ -1,0 +1,131 @@
+/* Event Calendar: the month, its legend, the events of a day and the form. */
+.cal-head { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 22px 0 12px; flex-wrap: wrap; }
+.cal-head h3 { min-width: 200px; text-align: center; font-size: var(--text-lg); }
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+    padding: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.cal-dow { padding: 6px 0; text-align: center; font: 400 var(--text-xs) var(--sans); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.cal-cell {
+    min-height: 96px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-xs);
+}
+.cal-cell.blank { background: transparent; border-style: dashed; opacity: .5; }
+.cal-day { align-self: flex-start; min-width: 24px; padding: 1px 6px; border-radius: var(--radius-xs); font: 600 var(--text-sm) var(--sans); text-align: center; }
+.cal-cell.today { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.cal-cell.today .cal-day { background: var(--btn); color: var(--on-btn); }
+
+/* One colour per event type (kindClass in events.js), shared by the grid chips and the legend. */
+.cal-tone, .cal-chip { --tone: var(--primary); }
+.cal-tone.club, .cal-chip.club { --tone: var(--sky); }
+.cal-tone.holiday, .cal-chip.holiday { --tone: var(--warn); }
+.cal-chip {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    background: color-mix(in srgb, var(--tone) 12%, var(--surface));
+    color: var(--text);
+    font-size: var(--text-xs);
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Calendar legend: a dot and a label per type, in one quiet strip with hairline separators. */
+.legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 0;
+    margin: var(--space-3) 0 0;
+    padding: 6px 4px;
+    list-style: none;
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--text);
+    font: 500 var(--text-sm)/1.3 var(--sans);
+}
+.legend li { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; }
+.legend li + li { border-left: 1px solid var(--line); }
+.legend-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tone) 18%, transparent); }
+.legend-sm { padding: 4px 2px; font-size: var(--text-xs); }
+.legend-sm li { gap: 6px; padding: 0 10px; }
+.legend-sm .legend-dot { width: 7px; height: 7px; }
+@media (max-width: 760px) {
+    .cal-head { gap: 8px; }
+    .cal-head h3 { min-width: 0; font-size: var(--text-lg); }
+    .cal-grid { gap: 3px; padding: 6px; }
+    .cal-cell { min-height: 62px; padding: 3px; border-radius: var(--radius-sm); }
+    .cal-chip { font-size: var(--text-xs); padding: 1px 4px; }
+}
+@media (max-width: 520px) {
+    .cal-cell { flex-direction: row; flex-wrap: wrap; align-content: flex-start; min-height: 52px; }
+    .cal-chip { display: inline-block; width: 8px; height: 8px; padding: 0; font-size: 0; margin-top: 4px; border-radius: 50%; background: var(--tone); }
+    .cal-dow { font-size: var(--text-xs); letter-spacing: 0; }
+}
+
+/* Event Calendar "Add an Event" form: two columns in the pane beside the calendar. */
+main form#event-form { max-width: none; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 10px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+
+/* A field may arrive bare or wrapped in its label. */
+#event-form > :is(#ev-title, :has(#ev-title), #ev-room, :has(#ev-room), #ev-details, :has(#ev-details), button[type="submit"]) { grid-column: 1 / -1; }
+#event-form > :is(#ev-kind, :has(#ev-kind), :has(#ev-date)) { align-self: end; }
+@media (min-width: 1101px) {
+    .split-cal { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); }
+}
+
+/* Event Calendar: the month fills its pane, so every week shows without scrolling. */
+.split-cal .cal-head { margin: 0 0 var(--space-2); }
+.split-cal .panel-head { margin-top: var(--space-4); }
+.split-cal .panel-head select { width: auto; }
+.split-cal .legend { align-self: flex-start; margin-top: var(--space-2); }
+.cal-cell { position: relative; }
+.cal-more { position: absolute; top: 6px; right: 26px; color: var(--muted); font-size: var(--text-xs); }
+@media (min-width: 1101px) {
+    .cal-fit { flex: 1; min-height: 0; }
+    .cal-fit .cal-grid { height: 100%; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); padding: 0; border: 0; }
+    .cal-fit .cal-cell { min-height: 0; padding: 4px; }
+    .cal-fit .cal-chip { flex: none; line-height: 1.35; }
+}
+@media (min-width: 1101px) and (max-height: 820px) {
+    .cal-fit .cal-grid { gap: 3px; }
+    .cal-fit .cal-cell { gap: 1px; padding: 2px 3px; }
+    .cal-fit .cal-day { padding-block: 0; font-size: var(--text-xs); }
+    .cal-fit .cal-chip { padding-block: 0; line-height: 1.25; }
+    .cal-fit .cal-more { top: 3px; }
+}
+.event-items { margin: 0; padding: 0; list-style: none; }
+.event-item { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: 12px 0; border-bottom: 1px solid var(--line); }
+.event-item:last-child { border-bottom: 0; }
+.event-item p { margin: 2px 0 0; }
+.event-item .legend-dot { display: inline-block; margin-right: 6px; }
+.event-details { color: var(--text); overflow-wrap: anywhere; }
+.cal-cell .nav-badge { position: absolute; top: 4px; right: 4px; margin: 0; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+.cal-cell:has(.nav-badge:not([hidden])) { border-color: var(--alert); }
+
+/* Each day is a button that opens its events. Undo the general button look; size, padding and gaps come from the .cal-cell rules above. */
+main button.cal-cell { align-items: stretch; justify-content: flex-start; height: auto; border-color: var(--line); border-radius: var(--radius-xs); background: var(--surface); color: var(--text); font: inherit; text-align: left; line-height: inherit; cursor: pointer; }
+main button.cal-cell:hover { background: var(--surface-2); filter: none; }
+main button.cal-cell.today { border-color: var(--primary); }
+main button.cal-cell:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: 1px; }
+
+.event-picks { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+main .event-picks button { width: 100%; height: auto; min-height: 52px; justify-content: flex-start; gap: 10px; padding: 8px 12px; text-align: left; white-space: normal; }
+.event-picks button > span:nth-child(2) { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.event-picks small { color: var(--muted); font-weight: 400; }
+@media (max-width: 760px) {
+    .cal-head { flex-wrap: nowrap; }
+    .cal-head h3 { flex: 1; font-size: var(--text-md); }
+}

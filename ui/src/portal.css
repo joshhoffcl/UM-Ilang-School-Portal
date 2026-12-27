@@ -1,5 +1,5 @@
 /* shadcn/ui's look for the pages still written in plain JavaScript (../src). Each rule applies the class list of the
-   component named above it to the portal's own class. Loaded after assets/styles/style.css, so at equal weight these win.
+   component named above it to the portal's own class. Loaded after the portal's own stylesheets, so at equal weight these win.
    Pages drawn with React use the components themselves and need nothing from here. */
 
 :root { --control-h: 36px; }
@@ -12,7 +12,7 @@ main button:active { transform: translateY(1px); }
 .btn-solid { @apply h-9 rounded-lg border-transparent bg-primary px-3 text-primary-foreground hover:bg-primary/80; }
 
 /* Button: outline */
-main button:is(.ghost, .quick), .btn-quiet { @apply rounded-lg border-border bg-background px-2.5 text-foreground hover:border-border hover:bg-muted hover:text-foreground; }
+main button.ghost, .btn-quiet { @apply rounded-lg border-border bg-background px-2.5 text-foreground hover:border-border hover:bg-muted hover:text-foreground; }
 .btn-quiet { @apply h-9 px-3; }
 #theme-toggle, #menu-toggle, .notif-button { @apply rounded-lg border-border bg-background shadow-none hover:border-border hover:bg-muted; }
 #theme-toggle { font-weight: 500; }
@@ -68,10 +68,9 @@ main button.chip.active { @apply border-transparent bg-primary text-primary-fore
 /* Badge */
 .badge { @apply min-h-5 rounded-4xl border-transparent bg-secondary px-2 py-0 font-medium text-secondary-foreground; }
 .badge.feed-kind { @apply border-border bg-transparent; }
-.pill-tag { @apply rounded-4xl border-transparent bg-secondary px-2 py-0.5 font-medium text-secondary-foreground normal-case; letter-spacing: normal; }
 
 /* Card */
-:is(.panel, .report-card, .settings-card, .room-card, .class-card), main form.grid-form { @apply rounded-xl; }
+:is(.panel, .report-card, .settings-card, .class-card), main form.grid-form { @apply rounded-xl; }
 
 /* Alert */
 .notice-bar { @apply rounded-lg border-border bg-card px-2.5 py-2 text-sm text-destructive; }

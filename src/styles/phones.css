@@ -1,0 +1,53 @@
+/* Phones and touch screens: sizes that apply on top of every other stylesheet, so this file loads last. */
+@media (max-width: 760px), (pointer: coarse) {
+    /* Everything tappable is at least 44px, on touch tablets too. */
+    main button:not([role]) { min-height: 44px; }
+    main button:is(.icon-btn, .chip, .ghost) { min-width: 44px; }
+    main button.cw-link { height: 44px; }
+    main :is(form, .check-list, .officer-controls) label.check { min-height: 44px; }
+
+    /* Two buttons that look like text: the title of a post keeps its tap area through its padding, Mark as read stays small. */
+    main button.feed-open { min-height: 0; margin: -11px 0; padding: 11px 0; }
+    main button.mark-read { min-height: 32px; }
+}
+@media (max-width: 760px) {
+    /* Tabs and filters: one row that scrolls sideways (centerInRow in workspace.js keeps the chosen one in view). */
+    .tabs, .chip-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+    .tabs > *, .chip-filters > * { flex: none; }
+    .tabs > * { flex-grow: 1; }
+
+    /* Tables with labelled cells (labelCells in html.js) become one block per row, label beside value. */
+    .table-wrap:has(td[data-label]) { border: 0; border-radius: 0; background: none; overflow: visible; }
+    .table-wrap:has(td[data-label]) :is(table, tbody, tr) { display: block; }
+    .table-wrap:has(td[data-label]) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .table-wrap:has(td[data-label]) tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .table-wrap:has(td[data-label]) tr:last-child { border-bottom: 0; }
+    .table-wrap td[data-label], .table-wrap table.log-table td[data-label] { position: relative; display: block; min-width: 0; min-height: 28px; padding: 4px 0 4px 104px; border: 0; overflow-wrap: anywhere; }
+    .table-wrap td[data-label]::before { content: attr(data-label); position: absolute; left: 0; width: 96px; color: var(--muted); }
+    .table-wrap td[data-label]:empty { display: none; }
+    .table-wrap td[data-label=""] { padding-left: 0; text-align: right; }
+    .table-wrap tbody tr:hover td[data-label] { background: none; }
+
+    /* Forms: the main button spans the form, and nothing is reserved below it until there is a message. */
+    main form.grid-form:not(#event-form)::after { display: none; }
+    main form.grid-form:not(#event-form) > button[type="submit"] { flex: 1 1 100%; }
+    #main-content form.grid-form:not(#event-form) > * { flex-basis: 100%; }
+    #main-content form.grid-form:not(#event-form) > label:has(input[type="time"]) { flex: 1 1 110px; min-width: 110px; }
+    .status:empty { min-height: 0; margin: 0; }
+    .page-actions { flex-basis: 100%; }
+    .page-actions > button { flex: 1 1 auto; }
+    .page-head > :is(button, .page-actions) { margin-top: 0; }
+    :is(.log-toolbar, .tutor-filters, .att-toolbar) .search-field { flex: 1 1 100%; }
+
+    /* Cards and lists. */
+    .panel { padding: 16px; }
+    .badge { max-width: 100%; white-space: normal; overflow-wrap: break-word; }
+}
+@media (max-width: 520px) {
+    /* Phone dialogs open as a bottom sheet, with the main buttons always in reach. */
+    .app-dialog[open] { max-height: 92dvh; }
+    .app-dialog-body { padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+    .app-dialog-head { padding-left: 16px; }
+    .app-dialog-close { flex: none; }
+    .app-dialog-actions > button, .confirm-actions > button { flex: 1 1 auto; min-height: 44px; }
+}

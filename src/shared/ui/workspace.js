@@ -1,6 +1,6 @@
-// workspace.js: arrow-key movement in list-and-detail pages (.ws in assets/styles/style.css).
+// workspace.js: arrow-key movement in list-and-detail pages (.ws in src/styles/components.css).
 
-// List-and-detail workspaces (.ws in style.css): two panes side by side from this width; below it the list
+// List-and-detail workspaces (.ws in components.css): two panes side by side from this width; below it the list
 // and the open record take turns.
 const WORKSPACE_WIDE = "(min-width: 901px)";
 

@@ -1,7 +1,7 @@
 // privacy-settings.js: Settings > Privacy: who sees what, what EduCentral keeps and why, the user's rights and who to ask.
 // Each line under "Who sees what" describes a rule the database enforces (supabase/migrations). Change the two together.
 
-// Who can see something: the icon and text of its label. The key also picks the colour (.privacy-who in style.css).
+// Who can see something: the icon and text of its label. The key also picks the colour (.privacy-who in settings.css).
 const PRIVACY_WHO = {
     everyone: ["eye", "Visible to others"],
     self: ["lock", "Private"],

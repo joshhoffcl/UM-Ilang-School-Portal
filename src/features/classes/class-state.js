@@ -2,11 +2,11 @@
 // attendance and co-teachers files.
 
 // ======================================================================
-// 1. Settings and page state
+// Settings and page state
 // ======================================================================
 // Attendance choices, in the order they appear on the attendance sheet.
 const ATTENDANCE_STATUS = ["Present", "Late", "Absent", "Excused"];
-// Number of colour themes for class cards (ctone-0 to ctone-4 in style.css).
+// Number of colour themes for class cards (ctone-0 to ctone-4 in classes.css).
 const CLASS_TONES = 5;
 // Short month names for the date blocks on tasks.
 const CLASS_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

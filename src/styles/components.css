@@ -1,0 +1,340 @@
+/* Parts that several pages share: messages, tables, badges, tabs, panels, placeholders, the list-and-detail workspace and posts. */
+
+/* Status messages, empty states, hints, tables and badges. */
+.status { min-height: 1.4em; margin-top: 8px; font-weight: 400; }
+.status.good { color: var(--good); }
+.status.bad { color: var(--alert); }
+.empty {
+    margin-top: 12px;
+    padding: 20px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--muted);
+    text-align: center;
+    font-size: var(--text-sm);
+    font-weight: 400;
+}
+.hint { font-size: var(--text-sm); color: var(--muted); }
+.strike { text-decoration: line-through; color: var(--muted); }
+
+.table-wrap {
+    margin-top: 14px;
+    overflow-x: auto;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.table-wrap table { width: 100%; border-collapse: collapse; font-size: var(--text-md); }
+.table-wrap th {
+    padding: 10px 16px;
+    text-align: left;
+    white-space: nowrap;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font: 600 var(--text-sm) var(--sans);
+}
+.table-wrap td { padding: 12px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.table-wrap tr:last-child td { border-bottom: none; }
+.table-wrap tbody tr:hover td { background: color-mix(in srgb, var(--text) 3%, var(--surface)); }
+.table-wrap td button + button { margin-left: 6px; }
+
+.badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: var(--radius-xs);
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    color: var(--text);
+    font: 600 var(--text-xs) var(--sans);
+    text-transform: capitalize;
+    white-space: nowrap;
+}
+.badge.new { --tone: var(--sky); }
+.badge.pending, .badge.in-review { --tone: var(--warn); }
+.badge.approved, .badge.resolved, .badge.returned { --tone: var(--good); }
+.badge.rejected, .badge.escalated { --tone: var(--alert); }
+.badge.dismissed { --tone: var(--muted); }
+.badge:is(.new, .pending, .in-review, .approved, .resolved, .returned, .rejected, .escalated, .dismissed) {
+    gap: 6px;
+    padding: 1px 8px 1px 7px;
+    border-color: color-mix(in srgb, var(--tone) 35%, var(--line));
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tone) 9%, var(--surface));
+    color: var(--text);
+}
+.badge:is(.new, .pending, .in-review, .approved, .resolved, .returned, .rejected, .escalated, .dismissed)::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--tone);
+}
+
+.notice-bar {
+    margin-top: 12px;
+    padding: 12px 16px;
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--alert) 8%, var(--surface));
+    border: 1px solid color-mix(in srgb, var(--alert) 45%, var(--line));
+    color: var(--text);
+    font-weight: 400;
+}
+
+/* Tabs. */
+.tabs {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    margin: 16px 0 10px;
+    padding: 3px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+}
+main button.tab {
+    height: 32px;
+    padding: 0 14px;
+    background: transparent;
+    color: var(--muted);
+    border-radius: var(--radius-xs);
+    box-shadow: none;
+}
+main button.tab:hover { background: transparent; color: var(--text); filter: none; }
+main button.tab.active { background: var(--surface); color: var(--text); border-color: var(--line); box-shadow: var(--shadow); }
+
+/* Photo thumbnails. */
+.thumb { display: block; width: 56px; height: 56px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); }
+.thumb.big { width: 100%; max-width: 300px; height: auto; max-height: 230px; margin: 8px 0; border-radius: var(--radius-sm); }
+
+.panel {
+    padding: 16px 18px 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    min-width: 0;
+}
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.panel-head h3 { font-size: var(--text-lg); min-width: 0; flex: 1 1 0; }
+.panel-head > button { flex: 0 0 auto; white-space: nowrap; }
+.panel .table-wrap { box-shadow: none; margin-top: 8px; }
+.panel .empty { margin-top: 8px; padding: 14px; }
+
+.table-wrap tbody tr {
+    transition: background-color .15s ease;
+}
+
+@media (max-width: 760px) {
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .table-wrap table { font-size: var(--text-sm); min-width: 0; }
+    .table-wrap th, .table-wrap td { padding: 10px 12px; }
+}
+
+/* Placeholders while a list loads, and the box for an empty list or an error (classSkeleton() and classState() in html.js). */
+.sk { display: block; border-radius: var(--radius-sm); background: linear-gradient(90deg, var(--surface-2) 25%, color-mix(in srgb, var(--line) 75%, var(--surface-2)) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: class-shimmer 1.3s ease-in-out infinite; }
+.sk-band { height: 44px; width: 44px; border-radius: var(--radius-sm); }
+.sk-line { height: 14px; }
+.sk-line.w70 { width: 70%; }
+.sk-line.w40 { width: 40%; }
+.sk-rows { display: grid; gap: 10px; margin-top: 10px; }
+.sk-row { height: 54px; }
+
+/* Placeholders and messages in lists that run to the edge of their pane. */
+:is(.case-rows, .ws-list > li) > :is(.sk-rows, .class-state) { margin: var(--space-4); }
+.ws-list .sk-rows { --surface-2: var(--surface); }
+@keyframes class-shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.class-state { display: grid; justify-items: center; gap: 6px; margin-top: 10px; padding: 26px 18px; text-align: center; background: var(--surface-2); border: 1px dashed color-mix(in srgb, var(--text) 18%, var(--line)); border-radius: var(--radius); color: var(--muted); }
+.class-state > .ico { width: 40px; height: 40px; padding: 9px; border-radius: var(--radius-sm); background: var(--surface); border: 1px solid var(--line); color: var(--muted); }
+.class-state.error { border-color: color-mix(in srgb, var(--alert) 40%, var(--line)); }
+.class-state.error > .ico { background: color-mix(in srgb, var(--alert) 12%, transparent); color: var(--alert); }
+.class-state strong { font: 600 var(--text-md) var(--sans); color: var(--text); }
+.class-state p { max-width: 42ch; font-size: var(--text-sm); }
+.class-state button { margin-top: 6px; }
+
+/* Links of a menu inside a page (Class Management, Settings). */
+main button.cw-link {
+    justify-content: flex-start;
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    background: transparent;
+    color: var(--muted);
+    box-shadow: none;
+    border-radius: var(--radius-sm);
+    font-size: var(--text-sm);
+    text-align: left;
+}
+main button.cw-link .ico { width: 18px; height: 18px; }
+main button.cw-link:hover { background: var(--surface-2); color: var(--text); filter: none; }
+main button.cw-link.active { background: color-mix(in srgb, var(--text) 14%, var(--surface-2)); color: var(--text); }
+@media (max-width: 900px) {
+    main button.cw-link { flex: none; width: auto; height: 36px; border-radius: var(--radius-xs); padding: 0 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .sk { animation: none; }
+}
+@media (pointer: coarse) {
+    main button.tab { min-height: 44px; }
+}
+
+/* Workspace: a list with the open record beside it (Student Accounts). */
+.ws-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); }
+.ws-toolbar .tabs { margin: 0; }
+
+/* Rows are buttons, so undo the fixed-height centred base button (main button). */
+main button.ws-row { height: auto; line-height: 1.4; justify-content: stretch; align-items: stretch; }
+main button.ws-row:active { transform: none; }
+
+/* Two panes inside one frame; each scrolls on its own so the open report stays beside the list. */
+.ws {
+    display: grid;
+    grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
+    height: clamp(480px, calc(100dvh - 300px), 900px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    gap: 1px;  /* the frame colour shows through the gap as the divider between the panes */
+    background: var(--line);
+    overflow: hidden;
+}
+.ws-list-pane { overflow-y: auto; background: var(--surface-2); overscroll-behavior: contain; }
+.ws-list { list-style: none; margin: 0; padding: 0; }
+.ws-list li + li { border-top: 1px solid var(--line); }
+.ws-note { padding: var(--space-6) var(--space-4); color: var(--muted); text-align: center; }
+.ws-note button { margin-top: var(--space-2); }
+
+main button.ws-row {
+    display: grid;
+    gap: 3px;
+    width: 100%;
+    padding: var(--space-3) var(--space-4);
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--text);
+    text-align: left;
+    font-weight: 400;
+    box-shadow: none;
+    transition: background var(--dur-fast) var(--ease);
+}
+main button.ws-row:hover { background: color-mix(in srgb, var(--text) 4%, var(--surface)); filter: none; }
+main button.ws-row.is-active { background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 30%, var(--line)); }
+main button.ws-row:focus-visible { outline-offset: -3px; }
+.ws-row-title { font: 600 var(--text-md)/1.35 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-row.is-active .ws-row-title { color: var(--primary); }
+.ws-row-meta { color: var(--muted); font-size: var(--text-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The open record: a document, then its form under a rule. */
+.ws-detail { overflow-y: auto; padding: var(--space-6); background: var(--surface); overscroll-behavior: contain; }
+.ws-detail-empty { display: grid; place-items: center; height: 100%; margin: 0; color: var(--muted); }
+.ws-back { display: none; }
+.ws-doc, .ws-form { max-width: 72ch; }
+.ws-doc { animation: ws-in var(--dur-base) var(--ease) both; }
+.ws-doc-head h3 { margin: 0; font-size: var(--text-xl); line-height: 1.25; text-wrap: balance; }
+.ws-doc-head h3:focus { outline: none; }
+.ws-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-3) var(--space-6); margin: var(--space-5, 20px) 0 0; padding: var(--space-4) 0; border-block: 1px solid var(--line); }
+.ws-facts dt { color: var(--muted); font: 400 var(--text-xs)/1.4 var(--sans); }
+.ws-facts dd { margin: 2px 0 0; color: var(--text); overflow-wrap: anywhere; }
+.ws-section { margin-top: var(--space-5, 20px); }
+.ws-section h4, .ws-form h4 { margin: 0 0 var(--space-2); font: 600 var(--text-sm)/1.4 var(--sans); color: var(--muted); }
+.ws-body { margin: 0; max-width: none; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.ws-form { margin-top: var(--space-6); padding-top: var(--space-5, 20px); border-top: 1px solid var(--line); display: grid; gap: var(--space-4); }
+.ws-form h4 { margin: 0; color: var(--text); font-size: var(--text-md); }
+.ws-field { display: grid; gap: 6px; }
+.ws-field label { font-weight: 600; }
+.ws-field .hint { margin: 0; }
+.ws-field select { max-width: 280px; }
+.ws-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-3); }
+.ws-actions .danger .ico { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
+@keyframes ws-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .ws-doc { animation: none; } }
+@media (max-width: 900px) {
+    /* Tablet and phone: one pane at a time. The list fills the frame; opening a report swaps to it. */
+    .ws { grid-template-columns: 1fr; height: auto; overflow: visible; }
+    .ws-list-pane { border-radius: var(--radius-lg); overflow: hidden; }
+    .ws-detail { display: none; padding: var(--space-4); }
+    .ws.showing-detail .ws-list-pane { display: none; }
+    .ws.showing-detail .ws-detail { display: block; }
+    .ws-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: var(--space-4); }
+    .ws-detail { scroll-margin-top: 80px; }
+}
+.ws-toolbar + .ws { margin-top: var(--space-3); }
+.ws-toolbar .hint { margin: 0; }
+
+/* Forms inside a workspace pane: labels above fields, two short fields per row where they fit. */
+label.ws-field { font-weight: 600; font-size: var(--text-sm); color: var(--text); }
+label.ws-field input { font-weight: 400; }
+main form.ws-form { display: grid; gap: var(--space-4); max-width: 72ch; margin: var(--space-5) 0 0; flex-wrap: nowrap; }
+.ws-form + .ws-form { margin-top: var(--space-5); }
+.ws-form .hint { margin: 0; }
+.ws-doc-head .hint { margin: 4px 0 0; }
+
+/* A facts row that ends the record already has a rule below it; the action section supplies the next one. */
+.ws-doc > .ws-facts:last-child { border-bottom: none; padding-bottom: 0; }
+.hint, .ws-note { text-wrap: pretty; }
+
+/* An empty note inside a panel is plain text; the panel is already the frame. */
+:is(.panel, .settings-card) .empty { border: none; background: var(--surface-2); padding: var(--space-4); }
+@media (max-width: 900px) {
+    .ws.showing-detail .ws-detail { animation: pane-in var(--dur-base) var(--ease) backwards; }
+    .ws:not(.showing-detail) .ws-list-pane { animation: enter var(--dur-base) var(--ease) backwards; }
+}
+main button.ws-row {
+    transition: transform var(--dur-fast) var(--ease), border-color var(--dur-base) ease,
+                background-color var(--dur-fast) ease, box-shadow var(--dur-base) ease;
+}
+
+/* The links of a menu inside a page ease between states. */
+main button.cw-link {
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+/* Empty state with an icon. */
+.empty-state { display: grid; justify-items: center; gap: 6px; padding: 36px 16px; text-align: center; color: var(--muted); }
+.empty-state strong { color: var(--text); font: 600 var(--text-md) var(--sans); }
+.empty-state .ico { width: 30px; height: 30px; }
+
+.badge-new {
+    display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px;
+    background: color-mix(in srgb, var(--sky) 88%, var(--text)); color: var(--surface);
+    font: 700 var(--text-xs) var(--sans); white-space: nowrap;
+}
+
+/* A post's caption, images and files. */
+.caption { margin: var(--space-2) 0 0; color: var(--text); white-space: pre-line; overflow-wrap: anywhere; }
+.caption.is-clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+main button.caption-more { min-height: 32px; height: auto; margin: 0; color: var(--primary); }
+.post-images { display: grid; gap: 6px; margin-top: var(--space-3); }
+.post-images.is-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+main button.post-image { display: block; width: 100%; height: auto; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); overflow: hidden; cursor: zoom-in; }
+.post-image img { display: block; width: 100%; min-height: 120px; max-height: 440px; object-fit: contain; }
+.is-grid .post-image img { height: 200px; object-fit: cover; }
+.is-grid .post-image:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.post-image.is-missing::after { content: "This image could not be loaded"; display: block; padding: 0 12px 16px; color: var(--muted); font-size: var(--text-sm); }
+.post-image.is-missing img { min-height: 0; height: 16px; }
+.file-list { display: grid; gap: 6px; margin: var(--space-3) 0 0; padding: 0; list-style: none; }
+.file-list:empty { display: none; }
+.file-list :is(a, li:has(> button)) { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); color: var(--text); font-size: var(--text-sm); text-decoration: none; }
+.file-list a[href]:hover { border-color: var(--primary); }
+.file-list a.is-missing { color: var(--muted); }
+.file-list a.is-missing small::after { content: " · not available"; }
+.file-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.file-list small { flex: none; color: var(--muted); }
+.file-list .ico { flex: none; width: 18px; height: 18px; }
+.panel:focus { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Activity table (activity-table.js). */
+table.log-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
+table.log-table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); text-align: left; font-weight: 700; }
+table.log-table th, table.log-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.log-table td:nth-child(3) { overflow-wrap: anywhere; min-width: 220px; }
+.log-role { display: block; font-size: var(--text-xs); }
+.log-status[data-status="success"], .log-status[data-status="approved"], .log-status[data-status="resolved"] { background: color-mix(in srgb, var(--good) 16%, var(--surface)); color: var(--good); }
+.log-status[data-status="failed"], .log-status[data-status="rejected"], .log-status[data-status="denied"] { background: color-mix(in srgb, var(--alert) 14%, var(--surface)); color: var(--alert); }
+.log-status[data-status="pending"], .log-status[data-status="reviewed"] { background: color-mix(in srgb, var(--warn) 14%, var(--surface)); color: var(--warn); }
+
+/* Tabs with counts (Tutoring, Lost and Found). */
+.tab-count { margin-left: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }

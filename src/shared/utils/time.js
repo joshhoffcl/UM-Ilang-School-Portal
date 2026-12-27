@@ -1,4 +1,4 @@
-// time.js: reading, comparing and showing times.
+// time.js: reading, comparing and showing times and dates.
 
 // "13:30:00" becomes "13:30".
 function shortTime(value) {
@@ -18,4 +18,14 @@ function time12(value) {
 // True when two time ranges overlap (used to spot room clashes).
 function overlaps(startA, endA, startB, endB) {
     return startA < endB && endA > startB;
+}
+
+// Today's date as YYYY-MM-DD in the user's own time zone.
+function classTodayString() {
+    return new Date().toLocaleDateString("en-CA");
+}
+
+// Formats YYYY-MM-DD as a readable date, e.g. "Dec 4, 2026".
+function classNiceDate(dateString) {
+    return new Date(dateString + "T00:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 }

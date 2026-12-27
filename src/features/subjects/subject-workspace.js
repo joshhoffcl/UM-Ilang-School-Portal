@@ -1,7 +1,7 @@
 // subject-workspace.js: one subject across all of its classes.
 
 // ======================================================================
-// 5. Subject workspace
+// Subject workspace
 // ======================================================================
 // Subject workspace: one subject across all of its classes. Only the subject's owner opens it.
 async function openSubjectDetail(id, section) {

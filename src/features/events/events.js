@@ -434,39 +434,6 @@ async function loadDelegates() {
     list.innerHTML = buildTable(["Name", "Role", ""], rows);
 }
 
-// Draws the next few events into an element (used by the dashboard).
-async function loadUpcomingEvents(targetId) {
-    const box = document.getElementById(targetId);
-    const today = new Date().toLocaleDateString("en-CA");
-
-    const { data, error } = await supabaseClient
-        .from("events")
-        .select("*, rooms(name, building)")
-        .gte("event_date", today)
-        .order("event_date", { ascending: true })
-        .order("start_time", { ascending: true })
-        .limit(8);
-
-    if (error) {
-        box.innerHTML = `<p class="empty">Could not load events.</p>`;
-        return;
-    }
-
-    const rows = data.map(function (row) {
-        return `
-            <tr>
-                <td>${row.event_date}</td>
-                <td>${eventTime(row)}</td>
-                <td>${safe(row.title)}</td>
-                <td>${row.kind}</td>
-                <td>${row.rooms ? roomLabel(row.rooms) : ""}</td>
-            </tr>
-        `;
-    });
-
-    box.innerHTML = buildTable(["Date", "Time", "Event", "Type", "Room"], rows);
-}
-
 // Remove an event (data-evdel) or take back a student's access (data-evrevoke).
 document.addEventListener("click", async function (event) {
     const remove = event.target.closest("[data-evdel]");

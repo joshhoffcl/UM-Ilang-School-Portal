@@ -1,0 +1,158 @@
+/* Reports and Suggestions: a calm record with plain rows and a reading page. Red is kept for bullying and escalated reports. */
+.case-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.case-top .tabs { margin: 0; }
+main .case-meta { color: var(--muted); font-size: var(--text-sm); }
+.case-meta b, .case-row-meta b { color: var(--alert); font-weight: 600; }
+main .case-statement { max-width: 65ch; color: var(--text); font-size: var(--text-md); line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.case-reply { max-width: 65ch; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+.case-reply h4 { font: 600 var(--text-sm)/1.4 var(--sans); color: var(--muted); }
+main .case-reply p { margin-top: 4px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.case-facts { display: grid; gap: 12px; align-content: start; }
+.case-facts dt { color: var(--muted); font-size: var(--text-sm); line-height: 1.4; }
+.case-facts dd { overflow-wrap: anywhere; line-height: 1.4; }
+
+/* Staff: the list and the open report in one frame. */
+.cases { display: grid; grid-template-columns: minmax(290px, 350px) minmax(0, 1fr); margin-top: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.case-list { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-right: 1px solid var(--line); }
+.case-tools { flex: none; padding: 12px 16px 0; border-bottom: 1px solid var(--line); }
+.case-tools .search-field { max-width: none; }
+.case-filter { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#case-switch { display: flex; gap: 18px; }
+main #case-switch button { height: 48px; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; color: var(--muted); }
+main #case-switch button:hover { color: var(--text); }
+main #case-switch button[aria-pressed="true"] { border-bottom-color: var(--primary); color: var(--text); }
+main .case-filter select { width: auto; padding-left: 10px; }
+@media (min-width: 761px) { main .case-filter select { height: 36px; font-size: var(--text-sm); } }
+.case-rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.case-rows ul { list-style: none; }
+.case-group { padding: 18px 16px 6px; font: 600 var(--text-sm)/1.4 var(--sans); letter-spacing: 0; color: var(--muted); }
+.case-group.is-urgent { color: var(--alert); }
+main button.case-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    justify-content: stretch;
+    gap: 2px 12px;
+    width: 100%;
+    height: auto;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--text);
+    font: 400 var(--text-md)/1.4 var(--sans);
+    text-align: left;
+    white-space: normal;
+}
+.case-rows li + li { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+main button.case-row:hover { background: var(--surface-2); }
+main button.case-row:active { transform: none; }
+main button.case-row[aria-current="true"] { background: color-mix(in srgb, var(--text) 9%, var(--surface)); }
+main button.case-row:focus-visible { outline-offset: -2px; }
+.case-row-title { overflow-wrap: anywhere; }
+.is-new .case-row-title { font-weight: 700; }
+.case-row time, .case-row-meta, .case-row-draft { font-size: var(--text-sm); color: var(--muted); }
+.case-row time { justify-self: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.case-row-meta { overflow-wrap: anywhere; }
+.case-row-draft { font-style: italic; }
+main .case-note { padding: 32px 16px; text-align: center; }
+
+/* The open report scrolls; the reply and next steps stay under it. */
+.case-open { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.case-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 28px 32px 32px; }
+main button.case-back { display: none; }
+.case-doc { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 20px 40px; max-width: 920px; }
+.case-doc > header { grid-column: 1 / -1; }
+.case-doc h3 { font-size: var(--text-xl); text-wrap: balance; overflow-wrap: anywhere; }
+.case-doc h3:focus { outline: none; }
+.case-doc .case-facts { grid-column: 2; grid-row: 2; }
+.case-body { grid-column: 1; grid-row: 2; min-width: 0; }
+.case-body .thumb { margin-top: 20px; }
+main :is(form, div).case-act { flex: none; display: grid; gap: 8px; max-width: none; margin: 0; padding: 14px 32px 16px; border-top: 1px solid var(--line); background: var(--surface); }
+.case-act label { font-weight: 600; }
+main .case-act textarea { min-height: 76px; max-height: 30vh; }
+.case-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.case-more { position: relative; margin-left: auto; }
+.case-more summary { display: flex; align-items: center; height: 42px; padding: 0 12px; border-radius: var(--radius-sm); font-weight: 600; font-size: var(--text-sm); list-style: none; cursor: pointer; }
+.case-more summary::-webkit-details-marker { display: none; }
+.case-more summary::after { content: ""; width: 6px; height: 6px; margin: 4px 0 0 8px; border: solid currentColor; border-width: 1.5px 0 0 1.5px; transform: rotate(45deg); }
+.case-more summary:hover { background: var(--surface-2); }
+.case-more > div { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 5; display: grid; min-width: 230px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: var(--shadow-lift); }
+main .case-more > div button { justify-content: flex-start; min-height: 42px; height: auto; padding: 8px 12px; border: 0; background: none; color: var(--text); line-height: 1.3; text-align: left; }
+main .case-more > div button:hover { background: var(--surface-2); }
+main .case-more > div button.is-danger { color: var(--alert); }
+@media (min-width: 901px) {
+    /* The frame fills the window, so the list and the report scroll on their own. */
+    main:has(> :is(.cases, .send-form)) { display: flex; flex-direction: column; height: calc(100dvh - 61px); min-height: 560px; padding-block: 20px; }
+    main > .cases { flex: 1; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    main > form.send-form { flex: 1; min-height: 0; }
+}
+@media (max-width: 900px) {
+    .cases { grid-template-columns: minmax(0, 1fr); }
+    .case-list { border-right: 0; }
+    .cases:not(.showing) .case-open, .cases.showing .case-list { display: none; }
+    .cases { overflow: visible; }
+    main button.case-back { display: inline-flex; }
+    .case-scroll { padding: 8px 16px 20px; overflow: visible; }
+    .case-doc { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+    .case-doc .case-facts { grid-column: 1; grid-row: auto; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); padding: 14px 0; border-block: 1px solid var(--line); }
+    .case-body { grid-row: auto; }
+    main :is(form, div).case-act { padding: 16px; }
+    .case-steps button, .case-more summary { min-height: 44px; }
+}
+
+/* Sending: the same frame as the reports. What happened on the left, who gets it on the right, Send underneath. */
+main form.send-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 0; max-width: none; margin: 16px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+main .send-danger { grid-column: 1 / -1; grid-row: 1; margin: 0; padding: 12px 24px; border-bottom: 1px solid var(--line); color: var(--text); }
+.send-danger strong { color: var(--alert); }
+.send-col { grid-row: 2; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.send-col + .send-col { border-left: 1px solid var(--line); }
+.send-form section { display: grid; gap: 12px; align-content: start; padding: 20px 24px; }
+.send-form section + section { border-top: 1px solid var(--line); }
+.send-form h3 { font-size: var(--text-lg); }
+.send-form h3 small { margin-left: 6px; font: 400 var(--text-sm)/1.5 var(--sans); letter-spacing: 0; color: var(--muted); }
+.send-form section > div { display: grid; gap: 14px; min-width: 0; }
+
+/* The story gets whatever height is left. */
+.send-story { flex: 1 0 auto; grid-template-rows: auto 1fr; }
+.send-form .send-story > div { grid-template-rows: auto 1fr auto; }
+.send-form .send-story > div:has(> input[type="hidden"]) { grid-template-rows: 1fr auto; }
+.send-form .send-story label:has(textarea) { grid-template-rows: auto 1fr; }
+main .send-form textarea { height: 110px; min-height: 100%; }
+.send-form .send-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.send-form label:not(.check) { display: grid; gap: 6px; font-weight: 600; }
+.send-form :is(input[type="text"], textarea, select, input[type="file"]) { width: 100%; min-width: 0; }
+.send-form .check { display: flex; align-items: flex-start; gap: 10px; min-height: 28px; cursor: pointer; }
+.send-form .check input { margin-top: 3px; }
+.send-form .check small { display: block; font-size: var(--text-sm); color: var(--muted); }
+.send-form .send-kinds { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.send-foot { grid-column: 1 / -1; grid-row: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid var(--line); }
+.send-foot button { min-width: 160px; }
+.send-foot .status:empty { display: none; }
+
+/* What the user has sent uses the list and reading page above. */
+main .sent-note { margin-top: 12px; color: var(--text); }
+.case-row-reply { font-size: var(--text-sm); font-weight: 600; }
+.case-steps .mine-remove { margin-left: auto; }
+@media (max-width: 900px) {
+    main form.send-form { display: block; }
+    .send-col { overflow: visible; }
+    main .send-form textarea { height: 160px; }
+    .send-col + .send-col { border-left: 0; border-top: 1px solid var(--line); }
+}
+@media (max-width: 760px) {
+    .case-top .tabs { width: 100%; }
+    .send-form section, main .send-danger, .send-foot { padding-inline: 16px; }
+    .send-form .send-pair { grid-template-columns: minmax(0, 1fr); }
+    .send-foot button { width: 100%; height: 48px; }
+    .send-form .check { min-height: 44px; align-items: center; }
+    .send-form .check:has(small) { align-items: flex-start; padding-top: 8px; }
+}
+@media (max-width: 760px), (pointer: coarse) {
+    main .case-filter select { height: 44px; font-size: var(--text-md); }
+    .case-filter { padding-block: 8px; }
+}
+@media (max-width: 760px) {
+    main #case-switch button { white-space: nowrap; }
+    #case-switch { gap: 12px; }
+}

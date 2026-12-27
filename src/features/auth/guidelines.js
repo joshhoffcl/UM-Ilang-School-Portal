@@ -212,7 +212,7 @@ function guidelineItems(items) {
     }).join("");
 }
 
-// Shows the agreement on the welcome screen, in place of the sign-in steps (style.css hides those).
+// Shows the agreement on the welcome screen, in place of the sign-in steps (auth.css hides those).
 // onAccepted: given when somebody is signed in but has not accepted yet; runs once the database has saved it.
 function showGuidelines(onAccepted) {
     const page = document.getElementById("guidelines");

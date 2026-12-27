@@ -1,0 +1,157 @@
+/* Settings: the cards of every section, the theme choice, the profile picture and Privacy. */
+.settings-card {
+    max-width: 580px;
+    margin-top: 18px;
+    padding: 22px 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+.settings-card h3 { margin-bottom: 12px; font-size: var(--text-lg); }
+.settings-card form { display: grid; gap: 12px; margin: 0; max-width: none; }
+.settings-card label { display: grid; gap: 5px; font-size: var(--text-sm); font-weight: 600; color: var(--text); }
+.settings-card .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.settings-card form button { justify-self: start; }
+
+/* Theme choice: a small drawing of the portal in each mode. Its colours are fixed so both cards always show their own mode. */
+.theme-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 190px)); gap: 14px; }
+main button.theme-card {
+    position: relative;
+    display: grid;
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    padding: 8px 8px 10px;
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--line);
+    box-shadow: none;
+}
+main button.theme-card:hover { background: var(--surface-2); filter: none; }
+main button.theme-card[aria-pressed="true"] { border-color: var(--btn); }
+main button.theme-card[aria-pressed="true"]::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--btn);
+}
+main button.theme-card[aria-pressed="true"]::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -1px;
+    width: 6px;
+    height: 10px;
+    border: solid var(--on-btn);
+    border-width: 0 2px 2px 0;
+    transform: translate(0, -1px) rotate(45deg);
+}
+.theme-preview { --tp-bg: #f6f6f8; --tp-panel: #ffffff; --tp-line: #dcdbe2; --tp-ink: #1d1b20; --tp-side: #8b1a2e; --tp-btn: #a51c30; display: grid; grid-template-columns: 26% 1fr; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--tp-line); border-radius: var(--radius-sm); background: var(--tp-bg); }
+.theme-preview.dark { --tp-bg: #131316; --tp-panel: #1d1d22; --tp-line: #393842; --tp-ink: #f0eff2; --tp-side: #27272e; --tp-btn: #c02a40; }
+.theme-preview :is(i, b, em) { display: block; height: 4px; border-radius: 2px; }
+.tp-side { display: grid; align-content: start; gap: 6px; padding: 10px 6px; background: var(--tp-side); }
+.tp-side i { background: rgba(255, 255, 255, .45); }
+.tp-side i:first-child { background: #f9c74f; }
+.tp-main { display: grid; align-content: start; gap: 8px; padding: 10px; }
+.tp-main b { width: 55%; height: 6px; background: var(--tp-ink); }
+.tp-panel { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--tp-line); border-radius: 5px; background: var(--tp-panel); }
+.tp-panel i { background: var(--tp-line); }
+.tp-panel i + i { width: 70%; }
+.tp-panel em { width: 40%; height: 10px; border-radius: 3px; background: var(--tp-btn); }
+@media (max-width: 760px) {
+    .settings-card { padding: 18px 16px; }
+}
+.id-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.id-photo-frame {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 6px;
+    width: 200px;
+    aspect-ratio: 1.586; /* ID-1 card shape */
+    flex: none;
+    overflow: hidden;
+    border: 1px dashed color-mix(in srgb, var(--text) 22%, var(--line));
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: var(--text-sm);
+}
+.id-photo-frame:has(img) { border-style: solid; background: #fff; }
+.id-photo-frame img { width: 100%; height: 100%; object-fit: cover; }
+.id-photo-frame .ico { width: 28px; height: 28px; }
+.id-photo-side { display: grid; gap: 10px; flex: 1 1 200px; min-width: 0; }
+.id-photo-side .hint, .id-photo-side .status { margin: 0; }
+.id-photo-side .status:empty { display: none; }
+.settings-card { max-width: none; }
+
+/* Settings: full-width cards with their fields side by side. */
+.settings-card form { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.settings-card form > * { flex: 1 1 240px; min-width: 0; }
+.settings-card form::after { content: ""; flex-basis: 100%; order: 1; }
+.settings-card form > button { flex: 0 0 auto; order: 2; }
+.settings-card form.is-stacked { display: grid; justify-content: stretch; max-width: 420px; }
+.settings-card form.is-stacked::after { display: none; }
+
+/* Settings: categories on the left, the chosen section on the right (same in every portal). */
+.settings-layout { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.settings-nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.settings-body { min-width: 0; }
+.settings-section[hidden] { display: none; }
+.settings-section > .settings-card + .settings-card { margin-top: var(--space-4); }
+.settings-card h4 { margin-bottom: var(--space-3); }
+.settings-perms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.settings-perms li { display: flex; gap: 8px; align-items: baseline; }
+
+/* Settings > Privacy (privacy-settings.js). The section is its own container: rows fold by the room they have, not by the screen. */
+[data-settings="privacy"] { container-type: inline-size; }
+.settings-section > h3 + p { margin-top: var(--space-1); max-width: 70ch; }
+.settings-card h4:has(> .ico) { display: flex; align-items: center; gap: var(--space-2); }
+.settings-card h4 > .ico { width: 18px; height: 18px; flex: none; color: var(--muted); }
+[data-settings="privacy"] :is(h4 + p, .privacy-list p, .privacy-part p) { max-width: 68ch; font-size: var(--text-sm); }
+[data-settings="privacy"] h4 { margin-bottom: var(--space-1); }
+.privacy-list { margin-top: var(--space-4); list-style: none; }
+.privacy-list li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--space-1) var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line); }
+.privacy-list li:last-child { padding-bottom: 0; }
+.privacy-list li > .ico { width: 20px; height: 20px; margin-top: 2px; color: var(--muted); }
+.privacy-list strong { font-weight: 600; }
+.badge.privacy-who { --tone: var(--muted); grid-column: 2; place-self: start; gap: 6px; min-height: 26px; padding: 2px 10px 2px 8px; border-color: color-mix(in srgb, var(--tone) 35%, var(--line)); background: color-mix(in srgb, var(--tone) 9%, var(--surface)); color: var(--text); text-transform: none; }
+.privacy-who .ico { width: 14px; height: 14px; flex: none; color: var(--tone); }
+.badge.privacy-who[data-who="everyone"] { --tone: var(--sky); }
+.badge.privacy-who[data-who="self"] { --tone: var(--good); }
+.badge.privacy-who[data-who="admins"] { --tone: var(--warn); }
+.badge.privacy-who[data-who="teachers"] { --tone: var(--news); }
+.privacy-part { display: grid; gap: var(--space-3) var(--space-6); padding: var(--space-5) 0; }
+.privacy-part:first-child { padding-top: 0; }
+.privacy-part:last-child { padding-bottom: 0; }
+.privacy-part + .privacy-part { border-top: 1px solid var(--line); }
+.privacy-points { display: grid; gap: 6px; padding-left: 18px; list-style: disc; }
+.privacy-points li::marker { color: var(--muted); }
+.privacy-points + p { margin-top: var(--space-3); }
+.privacy-points + .row { margin-top: var(--space-4); }
+.privacy-part .ws-facts { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; border: 0; }
+#privacy-admins > span { display: block; }
+#privacy-admins > button { margin-top: var(--space-2); }
+@container (min-width: 600px) {
+    .privacy-list li { grid-template-columns: 20px minmax(0, 1fr) 160px; }
+    .badge.privacy-who { grid-column: 3; }
+    .privacy-part { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); }
+}
+@media (min-width: 901px) {
+    /* Beside the content only where that leaves the content as wide as on a phone, as in the class workspace. */
+    .settings-layout { grid-template-columns: 220px minmax(0, 1fr); align-items: start; }
+    .settings-nav { position: sticky; top: 76px; flex-direction: column; overflow: visible; padding: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+    .settings-nav button.cw-link { justify-content: flex-start; width: 100%; }
+}
+.id-photo-frame { max-width: 100%; }
+@media (max-width: 760px) {
+    .settings-nav { scrollbar-width: none; }
+    .settings-nav .cw-link { flex: none; width: auto; }
+    .settings-card form::after { display: none; }
+    .settings-card form > button { flex: 1 1 100%; }
+    .settings-card form > * { flex-basis: 100%; }
+}

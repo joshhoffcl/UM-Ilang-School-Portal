@@ -1,7 +1,7 @@
 // class-announcements.js: the announcements panel of a class or subject.
 
 // ======================================================================
-// 6. Announcements
+// Announcements
 // ======================================================================
 // Loads the open class's announcements, pinned first, newest next.
 async function loadClassAnnouncements() {

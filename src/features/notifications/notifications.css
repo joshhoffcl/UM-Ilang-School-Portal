@@ -1,0 +1,123 @@
+/* Notifications: the bell and its panel (in the top bar, outside <main>), and the System Notice dialog. */
+.notif { position: relative; flex: none; }
+.notif-button {
+    position: relative;
+    display: grid; place-items: center;
+    width: 40px; height: 40px;
+    border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: var(--surface); color: var(--text);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.notif-button:hover { background: var(--surface-2); }
+.notif-button[aria-expanded="true"] { border-color: var(--primary); }
+.notif-button .ico { width: 20px; height: 20px; }
+.notif-badge {
+    position: absolute; top: -6px; right: -6px;
+    min-width: 20px; height: 20px; padding: 0 5px;
+    display: grid; place-items: center;
+    border: 2px solid var(--surface); border-radius: 999px;
+    background: var(--alert); color: #fff;
+    font: 700 var(--text-xs)/1 var(--sans); font-variant-numeric: tabular-nums;
+}
+:root[data-theme="dark"] .notif-badge { color: #1a0d0c; }
+.notif-badge.bump { animation: notif-bump .3s var(--ease); }
+@keyframes notif-bump { 50% { transform: scale(1.25); } }
+
+.notif-panel {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 60;
+    width: min(400px, calc(100vw - 24px));
+    max-height: min(560px, calc(100vh - 90px));
+    display: flex; flex-direction: column;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    background: var(--surface); color: var(--text);
+    box-shadow: var(--shadow-lift);
+    animation: dialog-in var(--dur-fast) var(--ease) both;
+}
+.notif-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px 8px; }
+.notif-head h2 { margin: 0; font: 600 var(--text-md) var(--head); }
+.notif-link {
+    padding: 4px 6px; border: 0; border-radius: var(--radius-xs); background: none;
+    color: var(--primary); font: 600 var(--text-sm) var(--sans); cursor: pointer;
+}
+.notif-link:hover:not(:disabled) { text-decoration: underline; }
+.notif-link:disabled { color: var(--muted); cursor: default; }
+.notif-tabs { display: flex; gap: 6px; padding: 0 16px 10px; border-bottom: 1px solid var(--line); }
+.notif-tab {
+    height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 999px;
+    background: var(--surface); color: var(--muted); font: 600 var(--text-sm) var(--sans); cursor: pointer;
+}
+.notif-tab[aria-pressed="true"] { background: var(--btn); border-color: var(--btn); color: var(--on-btn); }
+.notif-list { margin: 0; padding: 4px 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.notif-item { position: relative; display: flex; align-items: stretch; }
+.notif-item + .notif-item { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+.notif-open {
+    flex: 1; min-width: 0;
+    display: flex; gap: 12px; padding: 12px 8px 12px 16px;
+    border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer;
+}
+.notif-open:hover { background: var(--surface-2); }
+.notif-item.is-unread { background: color-mix(in srgb, var(--text) 5%, var(--surface)); }
+.notif-item.is-unread .notif-open:hover { background: color-mix(in srgb, var(--text) 9%, var(--surface)); }
+.notif-icon {
+    display: grid; place-items: center; flex: none;
+    width: 34px; height: 34px; border-radius: var(--radius-sm);
+    background: var(--surface-2); color: var(--primary);
+}
+.notif-icon .ico { width: 17px; height: 17px; }
+.notif-item[data-type="announcement"] .notif-icon { color: var(--news); }
+.notif-item[data-type="assignment"] .notif-icon { color: var(--warn); }
+.notif-item[data-type="schedule"] .notif-icon { color: var(--sky); }
+.notif-item:is([data-type="lost_found"], [data-type="system"]) .notif-icon { color: var(--muted); }
+.notif-text { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.notif-text strong { font-size: var(--text-sm); line-height: 1.3; }
+.notif-item.is-unread .notif-text strong { font-weight: 700; }
+.notif-meta { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+.notif-msg { color: var(--muted); font-size: var(--text-sm); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.notif-item[data-type="system"] .notif-msg { display: block; overflow-wrap: anywhere; white-space: pre-line; }
+.notif-mark { flex: none; width: 36px; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.notif-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--alert); }
+.notif-mark:hover .notif-dot { box-shadow: 0 0 0 4px color-mix(in srgb, var(--text) 18%, transparent); }
+.notif-state { display: grid; justify-items: center; gap: 4px; padding: 32px 24px; text-align: center; color: var(--muted); font-size: var(--text-sm); }
+.notif-state strong { color: var(--text); font-size: var(--text-md); }
+.notif-state .ico { width: 26px; height: 26px; margin-bottom: 4px; }
+.notif-state.is-inline { padding: 10px 16px; font-size: var(--text-xs); }
+.notif-skel { display: grid; gap: 8px; padding: 14px 16px; }
+.notif-skel span { height: 12px; border-radius: var(--radius-xs); background: var(--surface-2); }
+.notif-skel span + span { width: 60%; }
+.notif-button:focus-visible, .notif-link:focus-visible, .notif-tab:focus-visible, .notif-open:focus-visible, .notif-mark:focus-visible {
+    outline: 2px solid var(--primary); outline-offset: -2px;
+}
+
+/* System Notice: the people picker and the name tags of the chosen people. */
+.notice-people { display: grid; justify-items: start; gap: 8px; }
+.people-tags { position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; max-height: 114px; padding: 2px; overflow-y: auto; }
+.people-tags:empty { display: none; }
+main .people-tags button.ghost { max-width: 100%; height: auto; min-height: 32px; padding: 4px 8px 4px 12px; border-color: transparent; border-radius: 99px; background: var(--surface-2); }
+.people-tags button > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-tags small { color: var(--muted); font-size: var(--text-xs); font-weight: 400; }
+main .people-picker .search-field input { max-width: none; }
+
+/* Fixed heights: ticking a name or typing never moves the list under the pointer. */
+.people-picker .pick-list { align-content: start; height: clamp(180px, calc(100dvh - 440px), 340px); max-height: none; }
+main .people-picker .pick-list .empty { border: 0; background: none; }
+.people-picker .people-tags { display: flex; height: 82px; }
+.people-picker .people-tags:empty::before { content: "Tick a name to add it here."; color: var(--muted); font-size: var(--text-sm); }
+@media (pointer: coarse) {
+    main .people-tags button.ghost { min-height: 44px; }
+    .people-tags { max-height: 172px; }
+    .people-picker .people-tags { height: 98px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .notif-panel, .notif-badge.bump { animation: none; }
+    .notif-button { transition: none; }
+}
+@media (max-width: 560px) {
+    .notif-panel { position: fixed; top: 64px; left: 12px; right: 12px; width: auto; max-height: calc(100vh - 160px); }
+}
+@media (max-width: 760px), (pointer: coarse) {
+    :is(.notif-tab, .notif-link) { min-height: 44px; }
+    .notif-tab { padding: 0 16px; }
+    .notif-button { width: 44px; height: 44px; }
+    .notif-mark { width: 44px; }
+}

@@ -6,7 +6,7 @@
 const MAP_MAX_SCALE = 3;      // screen pixels per map unit; one room fills a phone's screen at this scale
 const MAP_TAP_REACH = 22;     // a tap this many screen pixels from a marker still counts as a tap on it
 const MAP_READABLE = 0.8;     // the scale at which every name can be read
-const MAP_SMALLEST = 6.5;     // names under this many screen pixels are left out, as on a phone that shows the whole campus
+const MAP_SMALLEST = 6.2;     // names under this many screen pixels are left out, as on a phone that shows the whole campus
 
 // What is showing: the map point in the middle, and the scale. mapFits: the map is at the scale it opens at, and stays at
 // it when the page changes size.
@@ -62,14 +62,18 @@ function mapStrokes(lines) {
     return lines.map(function (line) { return mapLines(line).slice(0, -1); }).join("");
 }
 
-// A place's name, in capitals as on the layout. Words that do not fit side by side go under each other.
+// A place's name in rows: words that do not fit on it side by side go under each other.
+function mapNameRows(place) {
+    return place.label.length * place.text[2] * 0.62 < placeBox(place).w ? [place.label] : place.label.split(" ");
+}
+
+// A place's name as it is written on the flat map, in capitals as on the layout.
 function mapName(place) {
     const [x, y, size] = place.text;
-    const name = place.label.toUpperCase();
-    const rows = name.length * size * 0.62 < placeBox(place).w ? [name] : name.split(" ");
+    const rows = mapNameRows(place);
 
     return `<text class="map-label" font-size="${size}" transform="translate(${x} ${y})">${rows.map(function (row, i) {
-        return `<tspan x="0" y="${(i - (rows.length - 1) / 2) * size * 1.08}">${safe(row)}</tspan>`;
+        return `<tspan x="0" y="${(i - (rows.length - 1) / 2) * size * 1.08}">${safe(row.toUpperCase())}</tspan>`;
     }).join("")}</text>`;
 }
 
@@ -115,7 +119,7 @@ function mapBuilding(place) {
         ${placeRoofs(place).map(mapRoof).join("")}
         ${posts.length ? `<path class="fm-posts" d="${posts.map(function (post) { return `M${post[0] - 1.9} ${post[1] - 1.9}h3.8v3.8h-3.8Z`; }).join("")}"></path>` : ""}
         ${place.building ? `<path class="fm-status" d="${mapLines(insetCorners(placeCorners(place), placeCorners(place).map(function () { return 1.9; })))}"></path>` : ""}
-        ${mapName(place)}
+        ${place.label ? mapName(place) : ""}
     </g>`;
 }
 
@@ -124,7 +128,7 @@ function mapBuilding(place) {
 // for a soft edge.
 function mapShadows() {
     const cast = function (point, height) { return [point[0] + height * 0.27, point[1] + height * 0.32]; };
-    return MAP_PLACES.filter(function (place) { return !place.ground; }).flatMap(function (place) {
+    return MAP_STRUCTURES.flatMap(function (place) {
         const built = mapBuilt(place);
         if (built.open) {
             return placeRoofs(place).flatMap(function (part) {
@@ -276,7 +280,6 @@ function mapDayAndNight(canvas) {
 // ======================================================================
 // Draws the map and its markers. Statuses are filled in by mapPaint() when they arrive.
 function drawMap() {
-    const built = MAP_PLACES.filter(function (place) { return !place.ground; });
     const turns = new Set(MAP_ROOFS.flatMap(roofFaces).map(mapTileTurn));
     const trees = MAP_BELTS.map(function (tree, i) { return tree.concat(["broad", "dense", "round"][i % 3]); })
         .concat(MAP_LONE_TREES.map(function (tree) { return tree.concat("light"); }), mapBushes().map(function (bush) { return bush.concat("bush"); }));
@@ -301,7 +304,7 @@ function drawMap() {
                 ${mapGround()}
                 <g class="fm-shadow">${[0, 3, 6].map(function (wide) { return `<use href="#fm-cast" stroke-width="${wide}"></use>`; }).join("")}</g>
                 <path class="fm-bench" d="${MAP_BENCHES.map(function (bench) { return `M${bench[0]} ${bench[1]}h${bench[2]}v${bench[3]}h${-bench[2]}Z`; }).join("")}"></path>
-                ${built.map(mapBuilding).join("")}
+                ${MAP_STRUCTURES.map(mapBuilding).join("")}
                 <g class="fm-trees">${trees.map(function (tree, i) {
                     // Half of them are mirrored, along the light so that it still comes from the same side.
                     const [x, y, r, kind] = tree;
@@ -329,17 +332,18 @@ function mapPaint() {
         const status = mapState[part.dataset.area] ? mapState[part.dataset.area].status : "";
         const sign = part.querySelector(".map-sign");
         Object.keys(MAP_STATUS_TEXT).forEach(function (key) { part.classList.toggle(key, key === status); });
+        part.classList.toggle("selected", part.dataset.area === selectedArea);
         if (sign) {
             sign.setAttribute("d", MAP_SIGNS[status] || "");
         }
     });
     box.querySelectorAll(".map-pin").forEach(function (pin) {
         const place = findPlace(pin.dataset.area);
-        pin.classList.toggle("selected", place === selected);
         pin.setAttribute("aria-pressed", String(place === selected));
         pin.setAttribute("aria-label", mapTitle(place) + (place.where ? ", " + place.where : ""));
     });
     mapMark(".map-outline.is-selected", mapOutline(selected));
+    mapMarkHovered();
     // Everything but the selected place is shaded.
     mapMark(".map-shade", selected ? "M-1400-800H2715V1536H-1400Z" + mapOutline(selected) : "");
     mapTip();
@@ -484,13 +488,18 @@ function mapReveal(place) {
 // ======================================================================
 // Names on the map
 // ======================================================================
+// Outlines the place pointed at. The selected one has its own line already.
+function mapMarkHovered() {
+    mapMark(".map-outline:not(.is-selected)", mapOutline(mapHovered && mapHovered.key !== selectedArea ? mapHovered : null));
+}
+
 // Outlines the place under the mouse or the keyboard focus and shows its name.
 function mapHover(place) {
     if (place === mapHovered) {
         return;
     }
     mapHovered = place;
-    mapMark(".map-outline:not(.is-selected)", mapOutline(place));
+    mapMarkHovered();
     document.getElementById("map-box").classList.toggle("is-over", Boolean(place));
     mapTip();
 }

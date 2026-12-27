@@ -7,7 +7,7 @@
 const MAP_BELTS = [
     [60, 6, 20], [97, 8, 22], [130, 10, 17], [160, 12, 23], [195, 14, 24], [230, 19, 20], [272, 14, 30], [268, 64, 34], [253, 118, 20], [303, 123, 17],
     [338, 28, 42], [350, 94, 42], [384, 60, 24], [396, 107, 26], [337, 134, 14], [430, 100, 14], [437, 126, 16],
-    [546, 48, 24], [578, 14, 34], [571, 64, 28], [640, 20, 42], [698, 6, 24], [745, 2, 24], [792, 4, 25],
+    [536, 26, 11], [537, 58, 9], [562, 1, 14], [598, 0, 13], [634, 1, 14], [661, 12, 12], [660, 48, 10], [698, 6, 24], [745, 2, 24], [792, 4, 25],
     [845, 34, 38], [828, 99, 22], [892, 34, 40], [952, 14, 22], [973, 53, 30], [1014, 26, 31], [1043, 74, 21],
     [1098, 26, 36], [1145, 20, 34], [1195, 24, 35], [1250, 22, 32], [1294, 30, 26],
     [1290, 84, 25], [1288, 134, 25], [1291, 184, 25], [1288, 234, 25], [1291, 284, 25], [1289, 334, 25], [1287, 386, 24],
@@ -41,10 +41,11 @@ const MAP_BENCHES = [
 
 // The paths: the driveway from the gate around to the south row, the two openings to the street, the crossing at the SAO,
 // the short ways to the entrance and the Faculty, the way along the north rooms to the first Restroom and the Industrial
-// Building, the one from the second Restroom along the Gym, and the one along the south row.
+// Building, the paving in front of the building between those two, the way from the second Restroom along the Gym, and the
+// one along the south row.
 const MAP_PATHS = "M33 41H170A53 54 0 0 1 223 95V490A40 40 0 0 0 263 530H415V478H432V559H254A54 54 0 0 1 200 505V68H33Z"
     + "M14 0H33V100H14ZM17 463H36V625H17ZM160 282H223V314H160ZM68 343H85V504H68ZM325 513H341V530H325Z"
-    + "M340 207H634V94H751V113H650V235H340ZM453 84H474V115H568V139H453Z"
+    + "M340 207H634V94H751V113H650V235H340ZM453 84H474V115H568V139H453ZM549 74H649V94H568V115H549Z"
     + "M866 156H1081V382H1047V192H866ZM447 457H1047V478H447Z";
 
 // The bushes that make up the hedges, as [x, y, radius].
@@ -84,7 +85,7 @@ function mapGround() {
     const fences = MAP_FENCES.concat(MAP_GATES).map(function (fence) { return "M" + fence[0].join(" ") + "L" + fence[1].join(" "); }).join("");
     // At night there is light at every door, and between the posts of the open roofs. It is drawn below in the same way as the
     // worn patch of the field: another kind of gradient holds up the first change of theme while the device prepares it.
-    const lights = MAP_PLACES.map(mapBuilt).flatMap(function (built) {
+    const lights = MAP_STRUCTURES.map(mapBuilt).flatMap(function (built) {
         return (built.doors || []).concat((built.posts || []).flatMap(function (row) {
             return Array.from({ length: row[2] - 1 }, function (_, i) { return mapBetween(row[0], row[1], (i + 0.5) / (row[2] - 1)); });
         }));

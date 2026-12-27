@@ -109,6 +109,10 @@ activities.
   Not set up yet.
 - Accounts with the permission open and close the Registrar, SAO and Cashier offices; everyone sees it at once.
 - Positions follow the official campus layout. Heights, doors and windows are estimates.
+- Where the school asked for something other than the layout prints, the map follows the school: the long classroom building
+  has nine rooms of equal width, with the Extension as the fifth; the POD Office is now the OSA Office; and a building without
+  a name stands between the Restroom and the Industrial Building.
+- A room, also the Extension, is Not set up yet until staff add its record with the button in its details.
 
 ### Lost and Found
 

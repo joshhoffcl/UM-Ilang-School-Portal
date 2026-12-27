@@ -344,7 +344,7 @@ function mapApplyFilter() {
         return;
     }
     const rooms = MAP_AREAS.filter(function (area) { return mapMatches(area); });
-    const hidden = rooms.length === MAP_AREAS.length ? [] : MAP_PLACES
+    const hidden = rooms.length === MAP_AREAS.length ? [] : MAP_PLACES.concat(MAP_UNNAMED)
         .filter(function (place) { return rooms.indexOf(place) === -1; })
         .map(function (place) { return place.key; });
 

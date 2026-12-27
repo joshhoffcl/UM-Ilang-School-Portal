@@ -213,6 +213,7 @@ function map3dYard(THREE, scene) {
 // ======================================================================
 // Buildings
 // ======================================================================
+const MAP3D_NAME_UP = 5;           // how far over the top of its building a name stands
 const MAP3D_TRIM = "#fbf5e8";      // window frames, posts and the like
 const MAP3D_STONE = "#c9c2b3";     // steps and floors
 
@@ -341,11 +342,12 @@ function map3dWall(side, built, body, glass) {
     if (side.porch) {
         // The corridor: a floor along the wall, and posts under the edge of the roof.
         const reach = MAP_PORCH - 2.5;
-        const count = Math.round(length / 28);
+        const [from, long] = side.bay;
+        const count = Math.round(long / 28);
         body.bar(spot(0, reach / 2, 0.8), spot(length, reach / 2, 0.8), reach + 2, 1.6, MAP3D_STONE);
         body.bar(spot(0, reach, built.walls - 3), spot(length, reach, built.walls - 3), 1.8, 3, MAP3D_TRIM);
         for (let i = 0; i < count; i++) {
-            const far = length * (i + 0.5) / count;
+            const far = from + long * (i + 0.5) / count;
             body.bar(spot(far, reach, 0), spot(far, reach, built.walls - 2), 2.6, 2.6, MAP3D_TRIM);
             body.bar(spot(far, reach, 0), spot(far, reach, 5), 3.6, 3.6, foot);
         }
@@ -353,12 +355,16 @@ function map3dWall(side, built, body, glass) {
 }
 
 // A building. Returns the parts that change later: the solid ones to click, the details to hide when it is faded, the
-// materials of its roof, its walls and the band along its eaves, and how high it is.
+// materials of its roof, its walls and the band along its eaves, how high it is, and its shell: the roof and the sides under its
+// free edges, down to the ground, each clockwise as seen from outside, for the line around it (map3dMark). A building without a
+// name stops a click like any other, but its key is empty, so nothing is selected.
 function map3dBuilding(THREE, place, looks) {
     const built = Object.assign({ kind: place.kind }, mapBuilt(place));
     const [body, glass, tiles, band] = [0, 1, 2, 3].map(function () { return map3dPieces(THREE); });
     const parts = placeRoofs(place);
     const metal = parts[0].roof.metal;
+    const shell = built.paved ? map3dFloor(place) : [];
+    const addSide = function (a, b) { shell.push([a.concat(0), b.concat(0), b.concat(built.walls), a.concat(built.walls)]); };
     let top = 0;
 
     if (!built.open) {
@@ -375,7 +381,7 @@ function map3dBuilding(THREE, place, looks) {
     });
 
     parts.forEach(function (part) {
-        const base = built.walls + (part.roof.lift || 0);
+        const base = built.walls;
         const lift = function (more) { return function (corner) { return [corner[0], corner[1], (corner[2] || 0) + base + more]; }; };
         part.faces.forEach(function (face) {
             const [a, b] = face.eave;
@@ -386,32 +392,42 @@ function map3dBuilding(THREE, place, looks) {
                 const [x, y] = [corner[0] - a[0], corner[1] - a[1]];
                 return [(x * -out[1] + y * out[0]) / 17.6, -(x * out[0] + y * out[1]) * Math.hypot(1, face.steep) / 16.5];
             }));
+            shell.push(face.at.map(lift(0)));
             if (!part.roof.low) {
                 body.flat(face.at.map(function (corner) { return [corner[0], corner[1], base - 1.6]; }).reverse(), "#d9c9ae");
             }
             if (face.edge) {
                 band.bar(face.edge[0].concat(base - 0.5), face.edge[1].concat(base - 0.5), 1.8, 3.2, "#ffffff");
+                addSide(face.edge[0], face.edge[1]);
             }
         });
         part.ridges.forEach(function (line) { tiles.bar(lift(0.2)(line[0]), lift(0.2)(line[1]), 2, 1.6, "#ffffff"); });
-        part.cuts.forEach(function (line) { body.bar(lift(0.2)(line[0]), lift(0.2)(line[1]), 1, 1.2, "#efe3cf"); });
-        roofGables(part.roof).forEach(function (corners) {
-            const middle = mapBetween(corners[0], corners[1], 0.5);
-            const across = mapBetween(corners[0], corners[1], 0.5 + 4 / mapApart(corners[0], corners[1]));
-            body.flat(corners.map(lift(0)), "#efe0c4");
-            if (part.roof.low) {
-                // A vent in the front of a dormer.
-                const high = base + part.roof.low + 4;
-                const [from, to] = [mapBetween(middle, across, -1), across];
-                [0, 2.4, 4.8].forEach(function (more) { body.bar([from[0], from[1], high + more], [to[0], to[1], high + more], 1.2, 1.4, "#7a5a40"); });
+        if (!part.roof.seamless) {
+            part.cuts.forEach(function (line) { body.bar(lift(0.2)(line[0]), lift(0.2)(line[1]), 1, 1.2, "#efe3cf"); });
+        }
+        if (part.roof.front) {
+            // The upright front of a small roof, and in that of a dormer a vent.
+            const [b, a] = part.roof.front;
+            const low = part.roof.low;
+            const middle = mapBetween(a, b, 0.5);
+            const across = mapBetween(a, b, 0.5 + 4 / mapApart(a, b));
+            const front = [a.concat(low), b.concat(low), middle.concat(part.roof.rise)].map(lift(0));
+            body.flat(front, "#efe0c4");
+            shell.push(front);
+            if (!low) {
+                addSide(a, b);
+            } else {
+                const from = mapBetween(middle, across, -1);
+                [4, 6.4, 8.8].forEach(function (more) { body.bar(from.concat(base + low + more), across.concat(base + low + more), 1.2, 1.4, "#7a5a40"); });
             }
-        });
+        }
     });
     if (built.cross) {
         const ridge = parts[0].ridges.reduce(function (best, line) { return Math.min(line[0][2], line[1][2]) > Math.min(best[0][2], best[1][2]) ? line : best; });
         const [x, y] = mapBetween(ridge[0], ridge[1], 0.5);
         body.bar([x, y, top - 1], [x, y, top + 13], 1.4, 1.4, MAP3D_TRIM);
         body.bar([x - 3.6, y, top + 8.5], [x + 3.6, y, top + 8.5], 1.4, 1.4, MAP3D_TRIM);
+        top += 13;
     }
 
     // Each lights up in its own colour while the pointer is on the building (map3dFrame).
@@ -423,34 +439,27 @@ function map3dBuilding(THREE, place, looks) {
     const wall = look("--m3d-building", "#ffffff");
     const edge = new THREE.MeshLambertMaterial();
     const solid = [tiles.mesh(roof), body.mesh(wall)];
-    solid.forEach(function (mesh) { mesh.userData.key = place.key; });
-    return { solid: solid, details: [band.mesh(edge)].concat(built.open ? [] : glass.mesh(looks.glass)), roof: roof, wall: wall, edge: edge, top: top };
+    solid.forEach(function (mesh) { mesh.userData.key = findPlace(place.key) ? place.key : ""; });
+    return { solid: solid, details: [band.mesh(edge)].concat(built.open ? [] : glass.mesh(looks.glass)), roof: roof, wall: wall, edge: edge, top: top, shell: shell };
 }
 
-// A thick line with a dark edge around a place, in front of everything so no roof or tree hides it. It shows while the place
-// is selected.
-function map3dOutline(THREE, place, y) {
-    const line = map3dPieces(THREE);
-    [[9, "#1c1206"], [5, "#ffffff"]].forEach(function (look) {
-        placeOutlines(place).forEach(function (corners) {
-            corners.forEach(function (from, i) { line.bar(from.concat(y), corners[(i + 1) % corners.length].concat(y), look[0], look[0], look[1]); });
-        });
-    });
-    const outline = line.mesh(map3dTint(new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0, vertexColors: true, side: THREE.DoubleSide }), "--accent-bright", "#f9c74f"));
-    outline.castShadow = false;
-    outline.renderOrder = 1;
-    outline.visible = false;
-    return outline;
+// The outline of open ground or paving, lying just over it.
+function map3dFloor(place) {
+    return placeOutlines(place).map(function (corners) { return corners.map(function (corner) { return corner.concat(1); }); });
 }
 
-// Builds the campus. Returns the parts of each place that change later (map3dBuilding), with its outline.
+// Builds the campus. Returns the parts of each place and building that change later (map3dBuilding), with the point its name
+// stands on.
 function map3dCampus(THREE, scene) {
     const looks = map3dLooks(THREE);
     const places = {};
-    MAP_PLACES.forEach(function (place) {
-        const part = place.ground ? { solid: [], details: [], top: 0 } : map3dBuilding(THREE, place, looks);
-        part.outline = map3dOutline(THREE, place, place.ground || MAP_KINDS[place.kind].open ? 2 : MAP_KINDS[place.kind].walls);
-        part.solid.concat(part.details, part.outline).forEach(function (mesh) { scene.add(mesh); });
+    const point = function (x, y, high) { return new THREE.Vector3(map3dX(x), high, map3dZ(y)); };
+    MAP_PLACES.concat(MAP_UNNAMED).forEach(function (place) {
+        const part = place.ground ? { solid: [], details: [], top: 0, shell: map3dFloor(place) } : map3dBuilding(THREE, place, looks);
+        const [x, y] = placeMiddle(place);
+        part.solid.concat(part.details).forEach(function (mesh) { scene.add(mesh); });
+        part.shell = part.shell.map(function (face) { return face.map(function (spot) { return point(spot[0], spot[1], spot[2]); }); });
+        part.anchor = point(x, y, part.top + MAP3D_NAME_UP);
         part.lit = 0;
         places[place.key] = part;
     });

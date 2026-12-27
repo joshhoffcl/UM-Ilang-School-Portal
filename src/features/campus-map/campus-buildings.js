@@ -13,6 +13,7 @@
 //   door     width and height
 //   extra    ribs: sheet metal, awnings: over the windows, piers: between the windows
 //   open     a roof on posts, without walls: people walk or sit under it
+//   paved    its outline is that of the paving around it, which is wider than its roof
 const MAP_KINDS = {
     classroom: { walls: 32, paint: ["#f1e2c4", "#b7794c", "#74482b"], windows: [14, 12, 11, 20], door: [11, 21] },
     laboratory: { walls: 32, paint: ["#e7e8df", "#6d8b90", "#4d6a70"], windows: [16, 11, 12, 22], door: [14, 21] },
@@ -26,8 +27,9 @@ const MAP_KINDS = {
     gym: { walls: 62, paint: ["#e9e4d8", "#93403a", "#7d3530"], windows: [18, 9, 45, 24], door: [28, 27], extra: "piers" },
     restroom: { walls: 27, paint: ["#dfe8ea", "#6f9aa8", "#54788a"], windows: [9, 4, 16, 15], door: [9, 19] },
     guard_house: { walls: 24, paint: ["#f6f1e4", "#4f6f8f", "#3c566f"], windows: [13, 9, 10, 17], door: [8, 19] },
+    building: { walls: 30, paint: ["#eee3cc", "#86705c", "#5d4838"], windows: [12, 11, 12, 18], door: [12, 21] },
     covered_walkway: { walls: 27, open: true },
-    covered_seating: { walls: 27, open: true },
+    covered_seating: { walls: 27, open: true, paved: true },
     parking: {},
     field: {}
 };
@@ -40,8 +42,8 @@ const MAP_KINDS = {
 //   cross   on top of the roof
 const MAP_BUILT = {
     "entrance": { posts: [
-        [[41, 508], [125, 508], 3, 27], [[172, 508], [202, 508], 2, 27], [[41, 543.7], [202, 543.7], 5, 27], [[41, 580], [202, 580], 5, 27],
-        [[111.5, 352], [135, 500], 5, 35.5], [[136.5, 348], [161.5, 500], 5, 35.5]
+        [[41, 508], [125, 508], 3, 27], [[172, 508], [202, 508], 2, 27], [[41, 544], [202, 544], 5, 27], [[41, 580], [202, 580], 5, 27],
+        [[111.5, 352], [135, 500], 5, 27], [[136.5, 348], [161.5, 500], 5, 27]
     ] },
     "guard-house": { doors: [[74, 151], [173, 84]] },
     "sao": { doors: [[76, 343], [123, 343]] },
@@ -62,15 +64,14 @@ const MAP_BUILT = {
     "chapel": { doors: [[384, 522]], cross: true },
     "covered-bench": { posts: [[[963, 211], [963, 328], 4, 27], [[1027, 211], [1027, 328], 4, 27]] },
     "gym": { doors: [[1081, 226], [1171, 381]] },
-    "lawaan": { doors: [[455, 478], [501, 478]], porch: "n" },
-    "dao": { doors: [[547, 478], [593, 478]], porch: "n" },
-    "acacia": { doors: [[639, 478], [685, 478]], porch: "n" },
-    "aguinaldo": { doors: [[732, 478], [778, 478]], porch: "n" },
-    "daisy": { doors: [[832, 478]], porch: "n" },
-    "cattleya": { doors: [[893, 478]], porch: "n" },
-    "adelfa": { doors: [[955, 478]], porch: "n" },
-    "atis": { doors: [[1016, 478]], porch: "n" }
+    "building-1": { doors: [[598, 72]] }
 };
+// The rooms of the south wing are all the same: a door in the middle of each, to the corridor along the path.
+const MAP_SOUTH_ROOMS = MAP_PLACES.filter(function (place) { return place.wing === "south"; });
+MAP_SOUTH_ROOMS.forEach(function (room) { MAP_BUILT[room.key] = { doors: [[room.pin[0], MAP_WINGS.south.y]], porch: "n" }; });
+
+// Everything with a roof: the places that are not open ground, and the buildings without a name.
+const MAP_STRUCTURES = MAP_PLACES.filter(function (place) { return !place.ground; }).concat(MAP_UNNAMED);
 
 const MAP_PITCH = 0.55;   // how much a roof rises for each unit inward
 const MAP_EAVES = 4;      // how far a roof reaches out over the walls
@@ -81,33 +82,26 @@ const MAP_PORCH = 14;     // and over a corridor
 //   at      two opposite corners, or all four clockwise from the top left
 //   along   the way its ridge runs, x or y
 //   hip     how far in from its ends the ridge starts. Without it, half the roof's depth: then all sides are equally steep
-//   gable   an end (n, e, s, w) that does not slope: the ridge runs on to it
 //   rise    the height of the ridge above the eaves, when it does not follow from MAP_PITCH
-//   lift    how much higher than the walls the whole roof is
+//   ridge, to    one roof that turns corners, over a building of any shape: at is its outline, ridge the points of its
+//           ridge, which has one height all along, and to: which of these the line up from each corner leads to
+//   seamless   the 3D view does not mark on it where the next place starts
 //   metal   smooth, without tiles
 //   eaves, peak    instead of a ridge: sides that rise from these corners to one point
 //   front, back, tip, low    instead of a ridge: a small roof that sticks out of a larger one. front: its two front
 //           corners, back: how far they reach back at the same height, tip: where its ridge runs into the larger roof,
 //           low: the height of the front corners
 const MAP_ROOFS = [
-    // The entrance: four joined sections in two rows, and the slanted passage to the SAO, which ends on top of them.
-    { over: ["entrance"], at: [[37, 504], [120.5, 543.7]], along: "x", hip: 13, rise: 8 },
-    { over: ["entrance"], at: [[120.5, 504], [206, 543.7]], along: "x", hip: 14, rise: 8 },
-    { over: ["entrance"], at: [[37, 543.7], [120.5, 584]], along: "x", hip: 13, rise: 8 },
-    { over: ["entrance"], at: [[120.5, 543.7], [206, 584]], along: "x", hip: 14, rise: 8 },
-    { over: ["entrance"], at: [[107, 349], [140, 344], [150.5, 408], [117.2, 413]], along: "y", hip: 11, gable: "s", rise: 8, lift: 8.5 },
-    { over: ["entrance"], at: [[117.2, 413], [150.5, 408], [159.5, 462], [125.8, 467]], along: "y", hip: 11, gable: "s", rise: 8, lift: 8.5 },
-    { over: ["entrance"], at: [[125.8, 467], [159.5, 462], [171, 532], [137, 537]], along: "y", hip: 13, rise: 8, lift: 8.5 },
+    // The entrance: one roof over its wide part and the slanted passage to the SAO, whose ridges meet.
+    { over: ["entrance"], at: findPlace("entrance").at, ridge: [[77, 544], [155.5, 544], [166, 544], [126.1, 362.8]], to: [0, 1, 3, 3, 1, 2, 2, 0], rise: 12 },
     { over: ["guard-house"], at: [[37, 132], [74, 170]], along: "x", rise: 13 },
     { over: ["guard-house"], at: [[173, 68], [200, 96]], along: "x", rise: 11 },
     { over: ["sao"], at: [[36, 278], [147, 343]], along: "x" },
-    // The Computer Lab: its main room, and the extension under its own roof.
-    { over: ["computer-lab"], at: [[239, 144], [349, 201]], along: "x" },
-    { over: ["computer-lab"], at: [[239, 201], [340, 248]], along: "x", hip: 16 },
-    { over: ["bonifacio", "tle lab"], at: [[349, 143], [457, 207]], along: "x" },
-    { over: ["tle lab", "durian"], at: [[457, 143], [568, 207]], along: "x" },
-    { over: ["sci lab"], at: [[568, 94], [634, 207]], along: "y" },
+    // One roof from the Computer Lab with its extension to the Science Lab.
+    { over: ["computer-lab", "bonifacio", "tle lab", "durian", "sci lab"], at: [[239, 143], [568, 143], [568, 94], [634, 94], [634, 207], [340, 207], [340, 248], [239, 248]],
+        ridge: [[289.5, 216], [289.5, 175], [601, 175], [601, 127]], to: [1, 2, 3, 3, 2, 1, 0, 0], rise: 32 * MAP_PITCH, seamless: true },
     { over: ["cr"], at: [[401, 11], [524, 84]], along: "x" },
+    { over: ["building-1"], at: [[548, 14], [648, 72]], along: "x" },
     { over: ["industrial"], at: [[672, 27], [817, 99]], along: "x", hip: 17, rise: 15, metal: true },
     { over: ["restroom"], at: [[863, 76], [1034, 156]], along: "x" },
     { over: ["library", "faculty"], at: [[239, 248], [350, 458]], along: "y", hip: 33 },
@@ -124,11 +118,8 @@ const MAP_ROOFS = [
     { over: ["chapel"], front: [[374, 522], [394, 522]], back: 7, tip: [384, 506], low: 0, rise: 8 },
     { over: ["covered-bench"], at: [[959, 207], [1031, 332]], along: "y", rise: 17 },
     { over: ["gym"], at: [[1081, 71], [1262, 381]], along: "y", hip: 79, rise: 38 },
-    { over: ["lawaan", "dao"], at: [[432, 478], [554, 551]], along: "x" },
-    { over: ["dao", "acacia"], at: [[554, 478], [677.5, 551]], along: "x" },
-    { over: ["acacia", "aguinaldo"], at: [[677.5, 478], [801, 551]], along: "x" },
-    { over: ["daisy", "cattleya"], at: [[801, 478], [924, 551]], along: "x" },
-    { over: ["adelfa", "atis"], at: [[924, 478], [1047, 551]], along: "x" }
+    // One roof over the nine rooms of the south wing.
+    { over: MAP_SOUTH_ROOMS.map(function (room) { return room.key; }), at: [[432, 478], [1047, 551]], along: "x", seamless: true }
 ];
 
 // How a place is built: what its kind has, and what only it has.
@@ -148,12 +139,22 @@ function mapApart(a, b) {
 // A roof's sloping sides, clockwise. at: the corners as [x, y, height above the eaves]. eave: two points along the lower
 // edge, clockwise, for the way it faces and its tiles run. steep: how much it rises for each unit inward.
 function roofFaces(roof) {
+    // The side that rises from the edge a to b up to these points.
+    const slope = function (a, b, tops) {
+        const across = Math.abs((b[0] - a[0]) * (a[1] - tops[0][1]) - (a[0] - tops[0][0]) * (b[1] - a[1])) / mapApart(a, b);
+        return { at: [a.concat(0), b.concat(0)].concat(tops.map(function (top) { return top.concat(roof.rise); })), eave: [a, b], steep: roof.rise / across };
+    };
     if (roof.peak) {
-        const top = roof.peak.concat(roof.rise);
-        return roof.eaves.slice(1).map(function (b, i) {
-            const a = roof.eaves[i];
-            const across = Math.abs((b[0] - a[0]) * (a[1] - top[1]) - (a[0] - top[0]) * (b[1] - a[1])) / mapApart(a, b);
-            return { at: [a.concat(0), b.concat(0), top], eave: [a, b], steep: roof.rise / across };
+        return roof.eaves.slice(1).map(function (b, i) { return slope(roof.eaves[i], b, [roof.peak]); });
+    }
+    if (roof.ridge) {
+        return roof.at.map(function (a, i) {
+            const next = (i + 1) % roof.at.length;
+            const [from, to] = [roof.ridge[roof.to[next]], roof.ridge[roof.to[i]]];
+            // Every point of the ridge on the way from the one to the other, which may be the same.
+            const tops = roof.ridge.filter(function (point) { return mapApart(from, point) + mapApart(point, to) < mapApart(from, to) + 0.01; })
+                .sort(function (p, q) { return mapApart(from, p) - mapApart(from, q); });
+            return slope(a, roof.at[next], tops);
         });
     }
     if (roof.front) {
@@ -178,27 +179,22 @@ function roofFaces(roof) {
     const half = (x ? mapApart(nw, sw) : mapApart(nw, ne)) / 2;
     const hip = Math.min(roof.hip || half, length / 2);
     const rise = roof.rise || half * MAP_PITCH;
-    const gable = roof.gable || "";
-    const from = mapBetween(ends[0], ends[1], gable.includes(x ? "w" : "n") ? 0 : hip / length).concat(rise);
-    const to = mapBetween(ends[0], ends[1], gable.includes(x ? "e" : "s") ? 1 : 1 - hip / length).concat(rise);
-    const side = function (name, a, b, top) {
-        return { name: name, at: [a.concat(0), b.concat(0)].concat(top), eave: [a, b], steep: rise / (top.length > 1 ? half : hip) };
+    const from = mapBetween(ends[0], ends[1], hip / length).concat(rise);
+    const to = mapBetween(ends[0], ends[1], 1 - hip / length).concat(rise);
+    const side = function (a, b, top) {
+        return { at: [a.concat(0), b.concat(0)].concat(top), eave: [a, b], steep: rise / (top.length > 1 ? half : hip) };
     };
-    const sides = x ? [side("n", nw, ne, [to, from]), side("e", ne, se, [to]), side("s", se, sw, [from, to]), side("w", sw, nw, [from])]
-        : [side("n", nw, ne, [from]), side("e", ne, se, [to, from]), side("s", se, sw, [to]), side("w", sw, nw, [from, to])];
-    return sides.filter(function (face) { return !gable.includes(face.name); });
+    return x ? [side(nw, ne, [to, from]), side(ne, se, [to]), side(se, sw, [from, to]), side(sw, nw, [from])]
+        : [side(nw, ne, [from]), side(ne, se, [to, from]), side(se, sw, [to]), side(sw, nw, [from, to])];
 }
 
-// The upright ends of a roof: three corners each, clockwise as seen from outside, as in roofFaces.
-function roofGables(roof) {
-    if (roof.front) {
-        return [[roof.front[1].concat(roof.low), roof.front[0].concat(roof.low), mapBetween(roof.front[0], roof.front[1], 0.5).concat(roof.rise)]];
-    }
-    const [nw, ne, se, sw] = roof.gable ? placeCorners(roof) : [];
-    const ends = { n: [nw, ne], e: [ne, se], s: [se, sw], w: [sw, nw] };
-    return Array.from(roof.gable || "", function (side) {
-        const [a, b] = ends[side];
-        return [a.concat(0), b.concat(0), mapBetween(a, b, 0.5).concat(roof.rise)];
+// Whether a line of a roof is a valley: the line up from an inner corner of its outline.
+function roofValley(roof, line) {
+    return Boolean(roof.ridge) && roof.at.some(function (corner, i) {
+        const last = roof.at[(i + roof.at.length - 1) % roof.at.length];
+        const next = roof.at[(i + 1) % roof.at.length];
+        const inner = (corner[0] - last[0]) * (next[1] - corner[1]) - (corner[1] - last[1]) * (next[0] - corner[0]) < 0;
+        return inner && line.some(function (end) { return mapApart(end, corner) < 0.01; });
     });
 }
 
@@ -243,12 +239,13 @@ function mapFacing(a, b) {
 
 // The roofs over one place, in the order they are drawn. faces: as roofFaces gives them, without what is over the place
 // next door, and with edge: the part of the lower edge that is over this place and ends in the open, if any. ridges: the
-// lines where they meet. cuts: the lines where the roof runs on over the next place.
+// lines where they meet, with a row of tiles on top, so without the valleys. cuts: the lines where the roof runs on over the
+// next place.
 function placeRoofs(place) {
     const box = placeBox(place);
     const parts = MAP_ROOFS.filter(function (roof) { return roof.over.includes(place.key); }).map(function (roof) {
         const whole = roofFaces(roof);
-        const ridges = roofRidges(whole);
+        const ridges = roofRidges(whole).filter(function (line) { return !roofValley(roof, line); });
         if (roof.over.length === 1) {
             return { roof: roof, faces: whole, ridges: ridges, cuts: [] };
         }
@@ -275,8 +272,7 @@ function placeRoofs(place) {
             const open = b && mapApart(a, b) > 2 && [0.1, 0.5, 0.9].some(function (k) {
                 const spot = mapBetween(a, b, k);
                 return !MAP_ROOFS.some(function (other) {
-                    return other !== part.roof && other.at && other.lift === part.roof.lift
-                        && insideCorners(placeCorners(other), spot[0] + out[0] * 3, spot[1] + out[1] * 3);
+                    return other !== part.roof && other.at && insideCorners(placeCorners(other), spot[0] + out[0] * 3, spot[1] + out[1] * 3);
                 });
             });
             face.edge = open ? [a, b] : null;
@@ -319,7 +315,9 @@ function mapWindows(length, doors, built) {
 // The walls of a place, one closed outline for each of its buildings. The roof reaches out over them, but not where the
 // next building starts: there they stand against each other. Each side of an outline has its ends a and b, the way it faces
 // (out), whether another building stands against it (joined) or a corridor runs along it (porch), and what is on it, as
-// distances from a: doors, windows (mapWindows), units, pipes and signs.
+// distances from a: doors, windows (mapWindows), units, pipes and signs. bay: the stretch its windows and the posts of its
+// corridor are spread over, as [from, how long]: the wall, but along a wing the whole length of the room. The wall of the
+// last room is a little shorter, and this way everything on it still stands where it does in the other rooms.
 function placeWalls(place) {
     const built = mapBuilt(place);
     const outlines = placeOutlines(place).map(function (corners) {
@@ -334,7 +332,13 @@ function placeWalls(place) {
             return { out: out, joined: joined, porch: faces === built.porch, inset: joined ? 0.1 : faces === built.porch ? MAP_PORCH : MAP_EAVES };
         });
         const walls = insetCorners(corners, sides.map(function (side) { return side.inset; }));
-        return sides.map(function (side, i) { return Object.assign(side, { a: walls[i], b: walls[(i + 1) % walls.length] }); });
+        return sides.map(function (side, i) {
+            const next = (i + 1) % sides.length;
+            const last = sides[(i + sides.length - 1) % sides.length];
+            const inRow = place.wing && (last.joined || sides[next].joined);
+            const bay = inRow ? [-last.inset, mapApart(corners[i], corners[next])] : [0, mapApart(walls[i], walls[next])];
+            return Object.assign(side, { a: walls[i], b: walls[next], bay: bay });
+        });
     });
 
     const free = outlines.flat().filter(function (side) { return !side.joined; });
@@ -352,10 +356,14 @@ function placeWalls(place) {
             nearest[what].push(along(nearest, spot).far);
         });
     });
-    free.forEach(function (side) { side.windows = mapWindows(mapApart(side.a, side.b), side.doors.concat(side.signs), built); });
+    free.forEach(function (side) {
+        const [from, length] = side.bay;
+        side.windows = mapWindows(length, side.doors.concat(side.signs).map(function (far) { return far - from; }), built)
+            .map(function (window) { return [window[0] + from, window[1]]; });
+    });
     return outlines;
 }
 
 if (typeof module !== "undefined") {
-    module.exports = { MAP_KINDS, MAP_BUILT, MAP_ROOFS, mapBuilt, mapBetween, mapApart, mapFacing, roofFaces, roofGables, mapArea, placeRoofs, placeWalls };
+    module.exports = { MAP_KINDS, MAP_BUILT, MAP_STRUCTURES, MAP_ROOFS, mapBuilt, mapBetween, mapApart, mapFacing, roofFaces, mapArea, placeRoofs, placeWalls };
 }

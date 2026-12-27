@@ -37,7 +37,6 @@
     --fm-night: hidden;
     /* 3D campus map (campus-map-3d.js): daylight */
     --m3d-sky: #e8f6fb;
-    --m3d-stem: #ffffff;
     --m3d-sky-light: #f3f7ff;
     --m3d-sun: #fff4df;
     --m3d-window: #3f5668;
@@ -84,7 +83,6 @@
     --fm-night: visible;
     /* 3D campus map: night, with moonlight */
     --m3d-sky: #191b1f;
-    --m3d-stem: #8d8a96;
     --m3d-sky-light: #dfe6f2;
     --m3d-sun: #e6ecff;
     --m3d-window: #1c2633;
@@ -99,6 +97,10 @@
 
 /* The controls sit above the map, so nothing covers it. */
 #map-wrap { container-type: inline-size; margin-top: var(--space-4); }
+
+/* The selected place: one line, in both views and in the legend, and its room in the list. This is the only place that sets its
+   colour and width. */
+#map-wrap, .map-avail { --selected: var(--accent-bright); --selected-line: 3px; }
 .map-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); scroll-margin-top: 76px; }
 .map-find { position: relative; flex: 1 1 200px; max-width: 360px; }
 .map-results { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30; max-height: min(340px, 50vh); padding: 4px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-lift); }
@@ -166,17 +168,18 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 .fm-bench { fill: var(--fm-wood); stroke: var(--fm-trunk); stroke-width: 1; }
 
 /* Names on the drawing: white with a dark edge, so they can be read on a roof, on grass and on sand. */
-.map-label { fill: #fff; stroke: rgba(52, 20, 8, .78); stroke-width: .2em; stroke-linejoin: round; paint-order: stroke; font-family: var(--sans); font-weight: 700; letter-spacing: .03em; text-anchor: middle; dominant-baseline: central; }
+.map-label { fill: #fff; stroke: rgba(52, 20, 8, .78); stroke-width: .2em; stroke-linejoin: round; paint-order: stroke; font-family: var(--sans); font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .map-open .map-label { stroke: rgba(30, 44, 16, .62); }
 .map-open[data-area="field"] .map-label { letter-spacing: .22em; stroke-width: .13em; }
 .map-label.is-tiny { display: none; }
 .map-building.dim, .map-open.dim { opacity: .3; }
 
-/* The marks around the place pointed at (white) and the selected one: yellow on the dark edge of a shade over all the rest, to
-   stand out on any ground. A new mark fades in while the one before it fades out (mapMark). */
-.map-shade { fill: var(--fm-shade); stroke: #1c1206; stroke-width: 8; }
-.map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2.5; }
-.map-outline.is-selected { fill: none; stroke: var(--accent-bright); stroke-width: 4; }
+/* The marks around the place pointed at (thin and white) and the selected one, which stands out because everything else is
+   shaded and has no second line in the colour of its status. A new mark fades in while the one before it fades out (mapMark). */
+.map-shade { fill: var(--fm-shade); }
+.map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2; }
+.map-outline.is-selected { fill: none; stroke: var(--selected); stroke-width: var(--selected-line); }
+.map-building.selected .fm-status { stroke: transparent; }
 :is(.map-shade, .map-outline) { stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: fade-in .2s ease; }
 :is(.map-shade, .map-outline).is-gone { opacity: 0; transition: opacity .2s ease; }
 
@@ -187,7 +190,7 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 :is(.map-pin, .map-key, .map-name):not(.free, .busy, .suspended, .closed, .missing) circle { transform: scale(.66); stroke-width: 3; }
 .map-sign { fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 :is(.map-pin, .map-name).dim { opacity: .25; }
-.map-pin:is(.selected, :focus-visible) circle { stroke: var(--accent-bright); stroke-width: 5; }
+:is(.map-pin, .map-name).selected circle, .map-pin:focus-visible circle { stroke: var(--selected); stroke-width: 5; }
 
 /* A place's name, above its marker. */
 .map-tip {
@@ -207,7 +210,7 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 
 .map-legend { display: flex; flex-wrap: wrap; gap: 6px var(--space-4); margin: var(--space-3) 0 0; padding: 0; list-style: none; font-size: var(--text-sm); }
 .map-legend li { display: flex; align-items: center; gap: 6px; }
-.map-key-selected { flex: none; width: 18px; height: 18px; border: 3px solid var(--accent-bright); border-radius: 4px; outline: 1px solid rgba(0, 0, 0, .35); background: var(--fm-roof); }
+.map-key-selected { flex: none; width: 18px; height: 18px; border: var(--selected-line) solid var(--selected); background: var(--fm-roof); }
 .map-key-open { flex: none; width: 18px; height: 18px; border: 2px dashed var(--fm-kerb); outline: 1px solid rgba(0, 0, 0, .35); background: var(--fm-roof); }
 #map-wrap > .hint { margin: var(--space-2) 0 0; }
 
@@ -253,16 +256,20 @@ main .office-switch[aria-busy="true"] { opacity: .5; cursor: progress; }
 .map3d canvas { display: block; width: 100%; height: 100%; }
 .map3d .map3d-still { position: absolute; inset: 0; pointer-events: none; animation: fade-in .3s ease-in-out reverse forwards; }
 
-/* A name standing over its place in 3D, on a stem where the names are close together. */
+/* The line around the selected place in 3D (map3dMark). Its inner half is cut off, so it is drawn twice as wide. The black shape
+   that does so has a thin edge of its own, which closes the seams between the faces of a building. */
+.map3d-mark { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map3d-mark .map-outline { stroke-width: calc(2 * var(--selected-line)); }
+.map3d-mark mask path { stroke: #000; stroke-width: .5; }
+
+/* A name standing over its place in 3D (map3dPlaceNames), with the marker of a room under it. The middle of its lower edge is the
+   point it stands on, so nothing here may move it. */
 .map3d-names { position: absolute; inset: 0; isolation: isolate; overflow: hidden; pointer-events: none; }
-.map-name { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent), 0 2px 6px rgba(10, 20, 15, .3); color: var(--text); font: 600 var(--text-xs)/18px var(--sans); white-space: nowrap; transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100%)); }
-.map-name::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px - var(--aside)); width: 2px; height: var(--stem); background: var(--m3d-stem); }
-.map-name svg { flex: none; width: 17px; height: 17px; }
-.map-name.is-small { padding: 1px; }
-.map-name.is-small b { display: none; }
-.map-name:not(.is-small, .free, .busy, .suspended, .closed, .missing) { padding-left: 8px; }
+.map-name { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; align-items: center; transform-origin: 0 0; }
+.map-name b { padding: 1px 2px; border-radius: 4px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent), 0 1px 4px rgba(10, 20, 15, .3); color: var(--text); font: 600 11px/12px var(--sans); text-align: center; white-space: nowrap; transition: opacity .15s; }
+.map-name svg { flex: none; width: 15px; height: 15px; }
 .map-name:not(.is-small, .free, .busy, .suspended, .closed, .missing) svg { display: none; }
-.map-name b { font-weight: 600; }
+.map-name.is-small b { opacity: 0; }
 .map3d-loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 400; }
 .map3d-note {
     position: absolute;
@@ -301,7 +308,7 @@ main .office-switch[aria-busy="true"] { opacity: .5; cursor: progress; }
 .map-chip.suspended::before { background: var(--fm-suspended); }
 .map-chip.closed::before { background: var(--fm-closed); }
 .map-chip.missing::before { background: var(--fm-missing); }
-.map-chip.selected { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+.map-chip.selected { border-color: var(--selected); background: color-mix(in srgb, var(--selected) 12%, var(--surface)); }
 .map-chip[hidden] { display: none; }
 
 .map-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-top: 14px; }

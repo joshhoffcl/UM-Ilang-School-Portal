@@ -9,6 +9,11 @@ const MAP3D_TOP = [[0, 1500, 1], [0, 0, 0]];
 // How much of its own colour the place under the pointer gets on top.
 const MAP3D_LIT = 0.2;
 
+// The names over the places grow and shrink a little with the buildings: they have the size in campus-map.css where a map unit
+// is this many pixels, and at least and at most so much of it. mark: how high the marker under a name is at that size, and
+// dot: how much of that a marker without a status fills.
+const MAP3D_NAMES = { unit: 0.74, least: 0.85, most: 1.15, mark: 15, dot: 0.64 };
+
 // The live 3D scene, or null when it is not open. map3dToken cancels a load that finishes after the user left.
 let map3d = null;
 let map3dToken = 0;
@@ -127,8 +132,12 @@ async function map3dInit(stage) {
     camera.position.fromArray(MAP3D_ISO[0]);
 
     stage.innerHTML = `
+        <svg class="map3d-mark" aria-hidden="true">
+            <mask id="map3d-outside" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%"><rect width="100%" height="100%" fill="#fff"></rect><path></path></mask>
+            <path class="map-outline is-selected" mask="url(#map3d-outside)"></path>
+        </svg>
         <div class="map3d-names" aria-hidden="true">${MAP_PLACES.map(function (place) {
-            return `<span class="map-name" data-area="${place.key}"><svg viewBox="-12 -12 24 24">${mapMarker("")}</svg><b>${safe(place.label)}</b></span>`;
+            return `<span class="map-name" data-area="${place.key}"><b>${mapNameRows(place).map(function (row) { return safe(row); }).join("<br>")}</b><svg viewBox="-12 -12 24 24">${mapMarker("")}</svg></span>`;
         }).join("")}</div>
         <p class="map3d-note">Drag to turn the view. Heights, walls, doors and windows are illustrative.</p>
     `;
@@ -148,7 +157,7 @@ async function map3dInit(stage) {
     map3d = {
         THREE: THREE, renderer: renderer, scene: scene, camera: camera, controls: controls, ground: ground, places: places,
         stage: stage, names: Array.from(stage.querySelectorAll(".map-name")), raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(),
-        spots: [], width: 0, height: 0, frame: 0, drawn: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
+        spots: [], marked: "", width: 0, height: 0, frame: 0, drawn: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
         reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches
     };
 
@@ -248,16 +257,12 @@ function map3dFrame() {
         }
     }
 
-    // The place pointed at lights up and the selected one gets its outline, in a fifth of a second. The first frame after a
-    // rest counts as a short one.
+    // The place pointed at lights up in a fifth of a second. The first frame after a rest counts as a short one.
     const step = m.reduced ? 1 : Math.min(now - m.drawn, 34) / 200;
     m.drawn = now;
     Object.keys(m.places).forEach(function (key) {
         const part = m.places[key];
-        const line = part.outline.material;
         part.lit = map3dToward(part.lit, key === m.hover, step);
-        line.opacity = map3dToward(line.opacity, key === selectedArea, step);
-        part.outline.visible = line.opacity > 0;
         if (part.roof) {
             part.wall.emissiveIntensity = part.roof.emissiveIntensity = part.lit * MAP3D_LIT;
         }
@@ -265,6 +270,7 @@ function map3dFrame() {
 
     m.controls.update();
     m.renderer.render(m.scene, m.camera);
+    map3dMark();
     map3dPlaceNames();
 }
 
@@ -277,59 +283,102 @@ function map3dToward(from, on, step) {
     return to;
 }
 
-// Where a name may stand over its place: how many pixels up, on a stem, and whether the stem is under its middle (0) or
-// under one of its ends (-1, 1).
-const MAP3D_STANDS = [0, 12, 24, 36, 48, 60, 72, 84, 96].flatMap(function (up) {
-    return up ? [[up, 0], [up, 1], [up, -1]] : [[0, 0]];
-});
+// A point of the scene as the camera sees it. In front of the camera z is below zero.
+function map3dSeen(point) {
+    return point.clone().applyMatrix4(map3d.camera.matrixWorldInverse);
+}
 
-// Puts each name over its place in the drawn scene: the selected one first, then the nearest, each where it covers none
-// that is already there and is not cut off at the top. A name without any room shrinks to its marker. The place pointed at
-// or selected shows its name and status instead.
+// Where such a point is on the screen, in pixels.
+function map3dSpot(seen) {
+    const spot = seen.clone().applyMatrix4(map3d.camera.projectionMatrix);
+    return [(spot.x + 1) / 2 * map3d.width, (1 - spot.y) / 2 * map3d.height];
+}
+
+// Draws the line around the selected place over the picture, so no tree hides it: around all of its outer faces (shell) that can
+// be seen from here, as one shape. It has the colour and the width of the line on the flat map (.map-outline in campus-map.css),
+// from far away as from close by. The mask cuts off what is inside the shape, so no line crosses the building.
+function map3dMark() {
+    const m = map3d;
+    const near = -m.camera.near;
+    const shape = (selectedArea ? m.places[selectedArea].shell : []).map(function (corners) {
+        const seen = corners.map(map3dSeen);
+        // Without what is behind the camera, which would be drawn upside down.
+        const face = seen.flatMap(function (a, i) {
+            const b = seen[(i + 1) % seen.length];
+            const cut = (a.z < near) === (b.z < near) ? [] : [a.clone().lerp(b, (near - a.z) / (b.z - a.z))];
+            return (a.z < near ? [a] : []).concat(cut);
+        }).map(map3dSpot);
+        const turn = face.reduce(function (sum, a, i) {
+            const b = face[(i + 1) % face.length];
+            return sum + a[0] * b[1] - b[0] * a[1];
+        }, 0);
+        return turn > 0 ? mapLines(face) : "";  // clockwise on the screen too, so its outside is what is seen
+    }).join("");
+    const [inside, old] = m.stage.querySelectorAll(".map3d-mark path");
+    // A new line fades in, as on the flat map.
+    const line = m.marked === selectedArea ? old : old.cloneNode();
+    if (line !== old) {
+        m.marked = selectedArea;
+        old.replaceWith(line);
+    }
+    inside.setAttribute("d", shape);
+    line.setAttribute("d", shape);
+}
+
+// Puts each name over its place in the drawn scene. It stands on the same point over the building (part.anchor) whatever the
+// camera does: a room's name on its marker, any other name on the point itself. A name is never moved to make room. Where it
+// would cover another one or the marker of a room, only its own marker shows, and where even a marker without a status would,
+// nothing does. The selected place goes first, then the nearest. The place pointed at or selected has the tip with its name and
+// status over its marker instead, and the names under that make room for it.
 function map3dPlaceNames() {
     const m = map3d;
-    const width = m.width;
-    const height = m.height;
     const named = m.hover || selectedArea;
-    const phone = width < 700;  // no room for stems, so names show only where they cover no other marker
-    const stands = phone ? [MAP3D_STANDS[0]] : MAP3D_STANDS;
-    if (!m.widths) {
-        m.names.forEach(function (name) { name.hidden = false; name.classList.remove("is-small"); });
-        m.widths = m.names.map(function (name) { return name.offsetWidth; });
+    const unit = m.height / 2 * m.camera.zoom / Math.tan(m.camera.fov * Math.PI / 360) / m.controls.getDistance();
+    const size = Math.min(MAP3D_NAMES.most, Math.max(MAP3D_NAMES.least, unit / MAP3D_NAMES.unit));
+    const mark = MAP3D_NAMES.mark * size;
+    const covers = function (a, b) { return Math.abs(a.x - b.x) < a.half + b.half && a.top < b.bottom && a.bottom > b.top; };
+    if (!m.sizes) {
+        m.sizes = m.names.map(function (name) { return [name.firstElementChild.offsetWidth, name.firstElementChild.offsetHeight]; });
     }
     m.spots = MAP_PLACES.map(function (place, i) {
-        const spot = new m.THREE.Vector3(map3dX(place.text[0]), m.places[place.key].top + 6, map3dZ(place.text[1])).project(m.camera);
-        // Behind the camera it would be drawn upside down.
-        return { key: place.key, i: i, far: spot.z, x: spot.z > 1 ? -999 : (spot.x + 1) / 2 * width, y: spot.z > 1 ? -999 : (1 - spot.y) / 2 * height, half: 9 };
+        const seen = map3dSeen(m.places[place.key].anchor);
+        const [x, y] = -seen.z > m.camera.near ? map3dSpot(seen) : [-999, -999];  // behind the camera it would be drawn upside down
+        const bottom = y - (place.building ? mark : 0);
+        const half = mark / 2 * (place.building ? 1 : MAP3D_NAMES.dot);
+        return {
+            key: place.key, i: i, far: -seen.z, x: x, y: y, room: Boolean(place.building),
+            marker: { x: x, half: half, top: y - mark / 2 - half, bottom: y - mark / 2 + half },
+            name: { x: x, half: m.sizes[i][0] / 2 * size, top: bottom - m.sizes[i][1] * size, bottom: bottom }
+        };
     }).sort(function (a, b) { return (b.key === selectedArea) - (a.key === selectedArea) || a.far - b.far; });
 
+    const shown = [];
+    const tipped = m.spots.find(function (spot) { return spot.key === named; });
+    mapShowTip(tipped ? findPlace(named) : null, tipped && tipped.x, tipped && tipped.y - mark + 14);
+    if (tipped) {
+        const stage = m.stage.getBoundingClientRect();
+        const tip = document.getElementById("map-tip").getBoundingClientRect();
+        shown.push({ x: (tip.left + tip.right) / 2 - stage.left, half: tip.width / 2, top: tip.top - stage.top, bottom: tip.bottom - stage.top });
+    }
     m.spots.forEach(function (spot, order) {
         const name = m.names[spot.i];
-        const half = m.widths[spot.i] / 2;
-        const others = m.spots.slice(0, phone ? undefined : order).filter(function (other) { return other !== spot; });
-        const stand = stands.find(function (at) {
-            return spot.y - at[0] > 22 && !others.some(function (other) {
-                return Math.abs(other.x - spot.x - at[1] * (half - 12)) < other.half + half + 2 && Math.abs(other.y - spot.y + at[0]) < 22;
-            });
-        });
-        const [up, aside] = stand || [0, 0];
-        name.classList.toggle("is-small", !stand);
-        name.style.setProperty("--stem", up + "px");
-        name.style.setProperty("--aside", aside * (half - 12) + "px");
-        spot.half = stand ? half : 9;
-        spot.x += aside * (half - 12);
-        spot.y -= up;
-        name.style.setProperty("--x", spot.x + "px");
-        name.style.setProperty("--y", spot.y + "px");
-        name.style.zIndex = MAP_PLACES.length - order;
-        name.hidden = spot.key === named;
-        if (name.hidden) {
-            mapShowTip(findPlace(named), spot.x, spot.y + 14);
+        const free = function (box) {
+            return !shown.some(function (other) { return covers(box, other); })
+                && !m.spots.some(function (other) { return other !== spot && other.room && covers(box, other.marker); });
+        };
+        const fits = spot !== tipped && free(spot.name);
+        const gone = !fits && !spot.room && spot !== tipped && !free(spot.marker);
+        if (!gone) {
+            shown.push(fits ? spot.name : spot.marker);
         }
+        // What the pointer has to hit: the name with its marker, or the marker alone. The tip counts as the name, so a name does
+        // not let go of the pointer that has just reached it.
+        spot.box = gone ? null : fits || spot === tipped ? Object.assign({}, spot.name, { bottom: spot.y }) : spot.marker;
+        name.classList.toggle("is-small", !fits);
+        name.style.visibility = gone ? "hidden" : "";
+        name.style.transform = `translate(${spot.x}px, ${spot.y}px) scale(${size}) translate(-50%, -100%)`;
+        name.style.zIndex = MAP_PLACES.length - order;
     });
-    if (!named) {
-        mapShowTip(null);
-    }
 }
 
 // Recolours the scene for the current light/dark theme: sky, fog, lights, trees and buildings, and a newly drawn ground.
@@ -423,9 +472,9 @@ function map3dPick(event) {
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
     const room = event.pointerType === "touch" ? 8 : 0;
-    const away = function (spot) { return Math.hypot(spot.x - x, spot.y - 10 - y); };
+    const away = function (spot) { return Math.hypot(spot.x - x, (spot.box.top + spot.box.bottom) / 2 - y); };
     const named = m.spots.filter(function (spot) {
-        return !m.hidden.has(spot.key) && Math.abs(spot.x - x) <= spot.half + room && Math.abs(spot.y - 10 - y) <= 10 + room;
+        return spot.box && !m.hidden.has(spot.key) && Math.abs(spot.x - x) <= spot.box.half + room && y >= spot.box.top - room && y <= spot.box.bottom + room;
     }).sort(function (a, b) { return away(a) - away(b); })[0];
     if (named) {
         return named.key;
@@ -464,10 +513,10 @@ function map3dPaint() {
     if (!m) {
         return;
     }
-    m.widths = null;  // a name is wider with a status sign than without
+    m.sizes = null;  // measured again, in case the letters of the names have only just arrived
     Object.keys(m.places).forEach(function (key) {
         const part = m.places[key];
-        const state = mapState[key];
+        const state = key !== selectedArea && mapState[key];  // the selected place has one line around it, not two
         const dim = m.hidden.has(key);
         if (!part.roof) {
             return;

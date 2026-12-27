@@ -119,11 +119,16 @@ They draw parts of the Class Management page and share its state in `class-state
 
 - **Files:** `campus-map.js` (the page and Room Availability), `campus-map-2d.js` (the flat map), `campus-map-3d.js` and
   `campus-map-3d-model.js` (the 3D view), `campus-offices.js` (offices that open and close).
-- **What the maps draw**, shared by both views: `campus-places.js` (where every place is), `campus-buildings.js` (roofs,
-  walls, doors) and `campus-scenery.js` (ground, trees, benches).
+- **What the maps draw**, shared by both views: `campus-places.js` (where every place is, with the rows of rooms in
+  `MAP_WINGS` and the buildings without a name in `MAP_UNNAMED`), `campus-buildings.js` (roofs, walls, doors) and
+  `campus-scenery.js` (ground, trees, benches).
 - **Data:** `rooms`, `offices`, `active_schedules`, `exam_assignments`, `events`, `schedule_changes`, `room_availability()`.
 - **Needs:** `schedules` for rooms, categories and changes, `events` for weekday names, `notifications` for how often to refresh.
 - **Good to know:** positions follow the official campus layout. Heights, doors and windows are estimates, for looks only.
+  A building with several rooms has one roof in `MAP_ROOFS`; the rooms are separate places under it. In the 3D view a name
+  stands on one point over its building and never moves: where it would cover another name, only its marker shows
+  (`map3dPlaceNames`). The colour and the width of the line around the selected place are set once in `campus-map.css`
+  (`--selected`), for both views, the legend and the room list.
 
 ## Personal tools
 

@@ -120,7 +120,8 @@ function mapBuilding(place) {
 }
 
 // The shadows of all buildings as one shape, so they are not darker where they overlap. The light comes from the top left,
-// so a shadow lies down and to the right, further from a higher roof.
+// so a shadow lies down and to the right, further from a higher roof. drawMap lays it down three times, each a little wider,
+// for a soft edge.
 function mapShadows() {
     const cast = function (point, height) { return [point[0] + height * 0.27, point[1] + height * 0.32]; };
     return MAP_PLACES.filter(function (place) { return !place.ground; }).flatMap(function (place) {
@@ -159,15 +160,15 @@ const MAP_TREES = {
 };
 let mapTreePictures = null;
 
-// Draws a kind of tree once, as a picture that every tree of the kind uses: its shadow, and boughs of small leaves that get
-// lighter toward the light at the top left, with some branches showing between them. The middle of the tree is at 0, 0 and
-// the picture goes from -1.1 to 1.5 both ways, as the shadow needs room. drawMap shows it a little larger, because the gaps
-// between the outer boughs make a crown look narrower than it is.
+// Draws a kind of tree once, by day and by night, as pictures that every tree of the kind uses: its shadow, and boughs of
+// small leaves that get lighter toward the light at the top left, with some branches showing between them. The middle of the
+// tree is at 0, 0 and the picture goes from -1.1 to 1.5 both ways, as the shadow needs room. drawMap shows it a little larger,
+// because the gaps between the outer boughs make a crown look narrower than it is.
 function mapTreePicture(kind) {
     const tree = MAP_TREES[kind];
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = 364;
-    const pen = canvas.getContext("2d", { willReadFrequently: true });  // read back once below, which is slow from a graphics card
+    const pen = canvas.getContext("2d", { willReadFrequently: true });  // read back by mapDayAndNight, which is slow from a graphics card
     pen.setTransform(140, 0, 0, 140, 154, 154);
     const fade = function (x, y, small, large, color, strength) {
         const shade = pen.createRadialGradient(x, y, small, x, y, large);
@@ -196,7 +197,7 @@ function mapTreePicture(kind) {
             pen.fill();
         });
         fade(0, 0, 0, 0.55, "18, 38, 12", 0.85);
-        return canvas.toDataURL();
+        return mapDayAndNight(canvas);
     }
 
     // One clump of leaves in each green, to stamp wherever it is needed.
@@ -257,7 +258,17 @@ function mapTreePicture(kind) {
             branches();
         }
     }
-    return canvas.toDataURL();
+    return mapDayAndNight(canvas);
+}
+
+// A drawn tree as two pictures, by day and by night: the same leaves, darker and a little bluer.
+function mapDayAndNight(canvas) {
+    const pen = canvas.getContext("2d");
+    const day = canvas.toDataURL();
+    pen.globalCompositeOperation = "source-atop";  // only where the tree is
+    pen.fillStyle = "rgba(9, 22, 28, .5)";
+    pen.fillRect(-2, -2, 4, 4);
+    return [day, canvas.toDataURL()];
 }
 
 // ======================================================================
@@ -278,11 +289,17 @@ function drawMap() {
                     <path class="fm-tile-gap" d="M.5 0V7"></path><path class="fm-tile-top" d="M2.5 0V7"></path><path class="fm-tile-row" d="M0 .4H4.4"></path>
                 </pattern>
                 ${Array.from(turns, function (turn) { return `<pattern id="fm-tiles-${turn}" href="#fm-tiles" patternTransform="rotate(${turn})"></pattern>`; }).join("")}
-                ${Object.keys(MAP_TREES).map(function (kind, i) { return `<image id="fm-tree-${kind}" href="${mapTreePictures[i]}" x="-1.22" y="-1.22" width="2.88" height="2.88"></image>`; }).join("")}
+                ${Object.keys(MAP_TREES).map(function (kind, i) {
+                    // The variable, unlike a rule in style.css, reaches the copies in every browser.
+                    return `<g id="fm-tree-${kind}" class="fm-tree">${["day", "night"].map(function (time, n) {
+                        return `<image href="${mapTreePictures[i][n]}" x="-1.22" y="-1.22" width="2.88" height="2.88" visibility="var(--fm-${time})"></image>`;
+                    }).join("")}</g>`;
+                }).join("")}
+                <path id="fm-cast" d="${mapShadows()}"></path>
             </defs>
             <g aria-hidden="true">
                 ${mapGround()}
-                <path class="fm-shadow" d="${mapShadows()}"></path>
+                <g class="fm-shadow">${[0, 3, 6].map(function (wide) { return `<use href="#fm-cast" stroke-width="${wide}"></use>`; }).join("")}</g>
                 <path class="fm-bench" d="${MAP_BENCHES.map(function (bench) { return `M${bench[0]} ${bench[1]}h${bench[2]}v${bench[3]}h${-bench[2]}Z`; }).join("")}"></path>
                 ${built.map(mapBuilding).join("")}
                 <g class="fm-trees">${trees.map(function (tree, i) {
@@ -322,10 +339,23 @@ function mapPaint() {
         pin.setAttribute("aria-pressed", String(place === selected));
         pin.setAttribute("aria-label", mapTitle(place) + (place.where ? ", " + place.where : ""));
     });
-    box.querySelector(".map-outline.is-selected").setAttribute("d", mapOutline(selected));
+    mapMark(".map-outline.is-selected", mapOutline(selected));
     // Everything but the selected place is shaded.
-    box.querySelector(".map-shade").setAttribute("d", selected ? "M-1400-800H2715V1536H-1400Z" + mapOutline(selected) : "");
+    mapMark(".map-shade", selected ? "M-1400-800H2715V1536H-1400Z" + mapOutline(selected) : "");
     mapTip();
+}
+
+// Moves a mark on the drawing to another place: the new one fades in while the old one fades out (style.css).
+function mapMark(name, shape) {
+    const old = document.querySelector("#map-box " + name);
+    if ((old.getAttribute("d") || "") === shape) {
+        return;
+    }
+    const mark = old.cloneNode();
+    mark.setAttribute("d", shape);
+    old.before(mark);  // the first of its name is the one that counts
+    old.classList.add("is-gone");
+    setTimeout(function () { old.remove(); }, 200);
 }
 
 // ======================================================================
@@ -460,7 +490,7 @@ function mapHover(place) {
         return;
     }
     mapHovered = place;
-    document.querySelector("#map-box .map-outline").setAttribute("d", mapOutline(place));
+    mapMark(".map-outline:not(.is-selected)", mapOutline(place));
     document.getElementById("map-box").classList.toggle("is-over", Boolean(place));
     mapTip();
 }

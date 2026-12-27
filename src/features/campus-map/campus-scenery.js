@@ -82,6 +82,13 @@ function mapGround() {
     const grains = function (count) { return mapCircles(mapScatter(count, 60).map(function (spot) { return [+spot[0].toFixed(1), +spot[1].toFixed(1), 0]; }), 0.55); };
     const field = mapLines(findPlace("field").at);
     const fences = MAP_FENCES.concat(MAP_GATES).map(function (fence) { return "M" + fence[0].join(" ") + "L" + fence[1].join(" "); }).join("");
+    // At night there is light at every door, and between the posts of the open roofs. It is drawn below in the same way as the
+    // worn patch of the field: another kind of gradient holds up the first change of theme while the device prepares it.
+    const lights = MAP_PLACES.map(mapBuilt).flatMap(function (built) {
+        return (built.doors || []).concat((built.posts || []).flatMap(function (row) {
+            return Array.from({ length: row[2] - 1 }, function (_, i) { return mapBetween(row[0], row[1], (i + 0.5) / (row[2] - 1)); });
+        }));
+    });
 
     return `
         <defs>
@@ -104,6 +111,7 @@ function mapGround() {
                 return `<linearGradient id="fm-under-${belt[0]}" x1="0" x2="0" y1="${belt[1]}" y2="${1 - belt[1]}"><stop offset="0" stop-color="var(--fm-under)" stop-opacity="0"></stop><stop offset="${belt[2]}" stop-color="var(--fm-under)"></stop></linearGradient>`;
             }).join("")}
             <radialGradient id="fm-worn"><stop offset="0" stop-color="var(--fm-field-worn)"></stop><stop offset="1" stop-color="var(--fm-field-worn)" stop-opacity="0"></stop></radialGradient>
+            <radialGradient id="fm-light"><stop offset="0" stop-color="#ffc26a" stop-opacity=".53"></stop><stop offset="1" stop-color="#ffc26a" stop-opacity="0"></stop></radialGradient>
         </defs>
         <rect x="-1400" y="-800" width="4115" height="2336" fill="var(--fm-grass)"></rect>
         <path d="M-1400 -800H2715V100H-1400Z" fill="url(#fm-under-n)"></path>
@@ -132,7 +140,8 @@ function mapGround() {
         <path d="M1047 382H1270V566H1047Z" fill="var(--fm-paving)" stroke="var(--fm-paving-line)" stroke-width="2"></path>
         <path d="M1047 382H1270V566H1047Z" fill="url(#fm-paving)"></path>
         <path d="M947 193H1047V347H947Z" fill="var(--fm-paving)" stroke="var(--fm-paving-line)" stroke-width="2.5"></path>
-        <path d="${fences}" stroke="var(--fm-trunk)" stroke-width="2.6" fill="none"></path>
+        <path d="${fences}" stroke="var(--fm-fence)" stroke-width="2.6" fill="none"></path>
+        <g fill="url(#fm-light)" fill-opacity=".85" visibility="var(--fm-night)">${lights.map(function (spot) { return `<circle cx="${+spot[0].toFixed(1)}" cy="${+spot[1].toFixed(1)}" r="26"></circle>`; }).join("")}</g>
     `;
 }
 

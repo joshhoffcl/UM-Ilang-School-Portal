@@ -83,6 +83,7 @@ function map3dPicture(THREE, draw) {
 // ======================================================================
 // The flat map's ground as a picture, in the colours of the current theme.
 async function map3dGround(THREE) {
+    const dark = map3dDark();
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${MAP_W * 2}" height="${MAP_H * 2}" viewBox="0 0 ${MAP_W} ${MAP_H}">${mapGround()}</svg>`
         .replace(/var\((--[\w-]+)\)/g, function (match, name) { return map3dVar(name, "#729d41"); });
     const picture = new Image();
@@ -91,6 +92,9 @@ async function map3dGround(THREE) {
         picture.onerror = reject;
         picture.src = "data:image/svg+xml," + encodeURIComponent(svg);
     });
+    if (dark !== map3dDark()) {
+        return map3dGround(THREE);  // the theme changed in the meantime
+    }
     const canvas = document.createElement("canvas");
     canvas.width = MAP_W * 2;
     canvas.height = MAP_H * 2;
@@ -410,22 +414,29 @@ function map3dBuilding(THREE, place, looks) {
         body.bar([x - 3.6, y, top + 8.5], [x + 3.6, y, top + 8.5], 1.4, 1.4, MAP3D_TRIM);
     }
 
-    const both = { side: THREE.DoubleSide, vertexColors: true };
-    const roof = map3dTint(new THREE.MeshLambertMaterial({ ...both, map: metal ? looks.sheets : looks.tiles }), metal ? "--m3d-roof-metal" : "--m3d-roof", "#e88a5a");
-    const wall = map3dTint(new THREE.MeshLambertMaterial(both), "--m3d-building", "#ffffff");
+    // Each lights up in its own colour while the pointer is on the building (map3dFrame).
+    const look = function (name, fallback, more) {
+        const material = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, vertexColors: true, emissiveIntensity: 0, ...more });
+        return map3dTint(map3dTint(material, name, fallback), name, fallback, "emissive");
+    };
+    const roof = look(metal ? "--m3d-roof-metal" : "--m3d-roof", "#e88a5a", { map: metal ? looks.sheets : looks.tiles });
+    const wall = look("--m3d-building", "#ffffff");
     const edge = new THREE.MeshLambertMaterial();
     const solid = [tiles.mesh(roof), body.mesh(wall)];
     solid.forEach(function (mesh) { mesh.userData.key = place.key; });
     return { solid: solid, details: [band.mesh(edge)].concat(built.open ? [] : glass.mesh(looks.glass)), roof: roof, wall: wall, edge: edge, top: top };
 }
 
-// A thick line around a place, in front of everything so no roof or tree hides it. It shows while the place is selected.
+// A thick line with a dark edge around a place, in front of everything so no roof or tree hides it. It shows while the place
+// is selected.
 function map3dOutline(THREE, place, y) {
     const line = map3dPieces(THREE);
-    placeOutlines(place).forEach(function (corners) {
-        corners.forEach(function (from, i) { line.bar(from.concat(y), corners[(i + 1) % corners.length].concat(y), 5, 5, "#ffffff"); });
+    [[9, "#1c1206"], [5, "#ffffff"]].forEach(function (look) {
+        placeOutlines(place).forEach(function (corners) {
+            corners.forEach(function (from, i) { line.bar(from.concat(y), corners[(i + 1) % corners.length].concat(y), look[0], look[0], look[1]); });
+        });
     });
-    const outline = line.mesh(map3dTint(new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, side: THREE.DoubleSide }), "--accent-bright", "#f9c74f"));
+    const outline = line.mesh(map3dTint(new THREE.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0, vertexColors: true, side: THREE.DoubleSide }), "--accent-bright", "#f9c74f"));
     outline.castShadow = false;
     outline.renderOrder = 1;
     outline.visible = false;
@@ -440,6 +451,7 @@ function map3dCampus(THREE, scene) {
         const part = place.ground ? { solid: [], details: [], top: 0 } : map3dBuilding(THREE, place, looks);
         part.outline = map3dOutline(THREE, place, place.ground || MAP_KINDS[place.kind].open ? 2 : MAP_KINDS[place.kind].walls);
         part.solid.concat(part.details, part.outline).forEach(function (mesh) { scene.add(mesh); });
+        part.lit = 0;
         places[place.key] = part;
     });
     map3dYard(THREE, scene);

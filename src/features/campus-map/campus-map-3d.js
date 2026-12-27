@@ -6,6 +6,9 @@
 const MAP3D_ISO = [[280, 1115, 1132], [-17, 0, 97]];
 const MAP3D_TOP = [[0, 1500, 1], [0, 0, 0]];
 
+// How much of its own colour the place under the pointer gets on top.
+const MAP3D_LIT = 0.2;
+
 // The live 3D scene, or null when it is not open. map3dToken cancels a load that finishes after the user left.
 let map3d = null;
 let map3dToken = 0;
@@ -49,20 +52,22 @@ function map3dLevel(target, prop, light, dark) {
 // Creates the sky and the lights.
 function map3dScene(THREE) {
     const scene = new THREE.Scene();
-    const sky = new THREE.Color(map3dVar("--wa-sky-2", "#e8f6fb"));
+    const sky = new THREE.Color(map3dVar("--m3d-sky", "#e8f6fb"));
     scene.background = sky;
     scene.fog = new THREE.Fog(sky, 2200, 4000);
 
     const ambient = new THREE.HemisphereLight();
     map3dTint(ambient, "--m3d-sky-light", "#ffffff");
     map3dTint(ambient, "--fm-path", "#dcc8a7", "groundColor");
-    map3dLevel(ambient, "intensity", 1.5, 1.15);
+    // At night the colours themselves are dark, so the light is about as strong as by day: a dark scene in dim light would
+    // hide the roofs and the walls. Both keep the ground as bright as on the flat map.
+    map3dLevel(ambient, "intensity", 1.5, 1.7);
     scene.add(ambient);
-    // Daylight sun in light mode, a cool dimmer moon in dark mode. It stands on the left as on the flat map, but a little to
-    // the front, so the walls that face the viewer are lit.
+    // The sun in light mode, a cool moon in dark mode. It stands on the left as on the flat map, but a little to the front, so
+    // the walls that face the viewer are lit.
     const sun = new THREE.DirectionalLight();
     map3dTint(sun, "--m3d-sun", "#ffffff");
-    map3dLevel(sun, "intensity", 2.5, 1.5);
+    map3dLevel(sun, "intensity", 2.5, 2.7);
     sun.position.set(-620, 800, 270);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -107,7 +112,8 @@ async function map3dInit(stage) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.shadowMap.autoUpdate = false;  // nothing moves, so map3dPaint asks for new shadows only when they can change
+    renderer.shadowMap.autoUpdate = false;  // nothing moves, so new shadows are asked for only when they can change
+    renderer.shadowMap.needsUpdate = true;
 
     const scene = map3dScene(THREE);
     const places = map3dCampus(THREE, scene);
@@ -142,7 +148,7 @@ async function map3dInit(stage) {
     map3d = {
         THREE: THREE, renderer: renderer, scene: scene, camera: camera, controls: controls, ground: ground, places: places,
         stage: stage, names: Array.from(stage.querySelectorAll(".map-name")), raycaster: new THREE.Raycaster(), pointer: new THREE.Vector2(),
-        spots: [], width: 0, height: 0, frame: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
+        spots: [], width: 0, height: 0, frame: 0, drawn: 0, fly: null, hover: "", focused: "", hidden: new Set(), down: null, token: token,
         reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches
     };
 
@@ -152,13 +158,12 @@ async function map3dInit(stage) {
     map3d.resize = new ResizeObserver(map3dRequest);
     map3d.resize.observe(stage);
 
-    // Follow EduCentral's theme (header toggle or Settings) while the map is open.
-    map3d.theme = new MutationObserver(function () { map3dTheme(true); });
-    map3d.theme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
     const canvas = renderer.domElement;
     // Phones can drop the drawing while the browser is in the background; draw it again when they give it back.
-    canvas.addEventListener("webglcontextrestored", map3dPaint);
+    canvas.addEventListener("webglcontextrestored", function () {
+        renderer.shadowMap.needsUpdate = true;
+        map3dRequest();
+    });
     canvas.addEventListener("pointermove", map3dPointerMove);
     canvas.addEventListener("pointerleave", function () { map3dHover(""); });
     canvas.addEventListener("pointerdown", function (event) { map3d.down = { x: event.clientX, y: event.clientY }; });
@@ -243,28 +248,33 @@ function map3dFrame() {
         }
     }
 
-    if (m.fade) {
-        const k = Math.min(1, (now - m.fade.t0) / MAP3D_FADE_MS);
-        const e = k * k * (3 - 2 * k);
-        m.fade.from.forEach(function (entry, i) {
-            const to = m.fade.to[i][2];
-            if (typeof to === "number") {
-                entry[0][entry[1]] = entry[2] + (to - entry[2]) * e;
-            } else {
-                entry[0][entry[1]].lerpColors(entry[2], to, e);
-            }
-        });
-        if (k < 1) {
-            map3dRequest();
-        } else {
-            m.fade = null;
-            map3dPaint(); // re-apply any hover/selection change made during the fade
+    // The place pointed at lights up and the selected one gets its outline, in a fifth of a second. The first frame after a
+    // rest counts as a short one.
+    const step = m.reduced ? 1 : Math.min(now - m.drawn, 34) / 200;
+    m.drawn = now;
+    Object.keys(m.places).forEach(function (key) {
+        const part = m.places[key];
+        const line = part.outline.material;
+        part.lit = map3dToward(part.lit, key === m.hover, step);
+        line.opacity = map3dToward(line.opacity, key === selectedArea, step);
+        part.outline.visible = line.opacity > 0;
+        if (part.roof) {
+            part.wall.emissiveIntensity = part.roof.emissiveIntensity = part.lit * MAP3D_LIT;
         }
-    }
+    });
 
     m.controls.update();
     m.renderer.render(m.scene, m.camera);
     map3dPlaceNames();
+}
+
+// Moves a number one step toward 1 or 0, and asks for another frame when it is not there yet.
+function map3dToward(from, on, step) {
+    const to = Math.min(1, Math.max(0, from + (on ? step : -step)));
+    if (to !== Number(on)) {
+        map3dRequest();
+    }
+    return to;
 }
 
 // Where a name may stand over its place: how many pixels up, on a stem, and whether the stem is under its middle (0) or
@@ -322,44 +332,23 @@ function map3dPlaceNames() {
     }
 }
 
-const MAP3D_FADE_MS = 450;
-
-// Every colour and light level a theme change can touch, as [object, property, value] (values are copies).
-function map3dSnapshot(scene) {
-    const list = [[scene, "background"], [scene.fog, "color"]];
-    scene.traverse(function (object) {
-        if (object.isLight) {
-            list.push([object, "color"], [object, "intensity"]);
-            if (object.groundColor) {
-                list.push([object, "groundColor"]);
-            }
-        }
-        [].concat(object.material || []).forEach(function (material) {
-            if (material.color) {
-                list.push([material, "color"]);
-            }
-            if (material.emissive) {
-                list.push([material, "emissive"], [material, "emissiveIntensity"]);
-            }
-        });
-    });
-    return list.map(function (entry) {
-        const value = entry[0][entry[1]];
-        return [entry[0], entry[1], typeof value === "number" ? value : value.clone()];
-    });
-}
-
 // Recolours the scene for the current light/dark theme: sky, fog, lights, trees and buildings, and a newly drawn ground.
-// With animate, colours fade from the old theme to the new one (instantly for reduced motion).
-function map3dTheme(animate) {
+// All of it changes in one frame, which switchTheme (theme.js) waits for and fades to together with the page.
+async function map3dTheme() {
     const m = map3d;
     if (!m) {
         return;
     }
-    const dark = map3dDark();
-    const before = animate && !m.reduced ? map3dSnapshot(m.scene) : null;
+    const picture = await map3dGround(m.THREE);
+    if (map3d !== m) {  // the view was closed
+        picture.dispose();
+        return;
+    }
+    if (!document.startViewTransition && !m.reduced) {
+        map3dStill(m);
+    }
 
-    const sky = map3dVar("--wa-sky-2", "#e8f6fb");
+    const sky = map3dVar("--m3d-sky", "#e8f6fb");
     m.scene.background.set(sky);
     m.scene.fog.color.set(sky);
     m.scene.traverse(function (object) {
@@ -370,34 +359,28 @@ function map3dTheme(animate) {
                 target[key].set(map3dVar(tint[key][0], tint[key][1]));
             });
             Object.keys(level || {}).forEach(function (key) {
-                target[key] = level[key][dark ? 1 : 0];
+                target[key] = level[key][map3dDark() ? 1 : 0];
             });
         });
     });
+    const top = m.ground.material[2];
+    top.map.dispose();
+    top.map = picture;
     map3dPaint();
-    map3dGround(m.THREE).then(function (picture) {
-        const top = m.ground.material[2];
-        const current = map3d === m && dark === map3dDark();  // the view may have been closed, or the theme changed again
-        const unused = current ? top.map : picture;
-        if (current) {
-            top.map = picture;
-            map3dRequest();
-        }
-        unused.dispose();
-    });
+    m.renderer.render(m.scene, m.camera);  // now, also behind the flat map, so the old colours never show again
+}
 
-    if (before) {
-        const after = map3dSnapshot(m.scene);
-        before.forEach(function (entry) {
-            if (typeof entry[2] === "number") {
-                entry[0][entry[1]] = entry[2];
-            } else {
-                entry[0][entry[1]].copy(entry[2]);
-            }
-        });
-        m.fade = { from: before, to: after, t0: performance.now() };
-    }
-    map3dRequest();
+// For browsers that cannot fade the page as one picture: a still of the scene that fades away over it.
+function map3dStill(m) {
+    const canvas = m.renderer.domElement;
+    const still = document.createElement("canvas");
+    still.className = "map3d-still";
+    still.width = canvas.width;
+    still.height = canvas.height;
+    m.renderer.render(m.scene, m.camera);  // a drawing can only be copied in the moment it is made
+    still.getContext("2d").drawImage(canvas, 0, 0);
+    canvas.after(still);
+    setTimeout(function () { still.remove(); }, 300);
 }
 
 // Smoothly moves the camera (instantly when the user prefers reduced motion).
@@ -471,19 +454,17 @@ function map3dHover(key) {
     if (map3d && key !== map3d.hover) {
         map3d.hover = key;
         map3d.renderer.domElement.style.cursor = key ? "pointer" : "";
-        map3dPaint();
+        map3dRequest();
     }
 }
 
-// Recolours the places from their status, selection and filter state.
+// Recolours the places from their status and filter state. map3dFrame shows which one is selected.
 function map3dPaint() {
     const m = map3d;
     if (!m) {
         return;
     }
-    const white = new m.THREE.Color("#ffffff");
     m.widths = null;  // a name is wider with a status sign than without
-    MAP_PLACES.forEach(function (place) { m.places[place.key].outline.visible = place.key === selectedArea; });
     Object.keys(m.places).forEach(function (key) {
         const part = m.places[key];
         const state = mapState[key];
@@ -493,19 +474,17 @@ function map3dPaint() {
         }
         part.edge.color.set(map3dVar(state ? "--fm-" + state.status : "--m3d-trim", "#f3e9d5"));
         [part.wall, part.roof].forEach(function (material) {
-            material.emissive.set(key === m.hover ? white : "#000000");
-            material.emissiveIntensity = 0.12;
             if (material.transparent !== dim) {
                 material.transparent = dim;
                 material.opacity = dim ? 0.2 : 1;
                 material.depthWrite = !dim;
                 material.needsUpdate = true;
+                m.renderer.shadowMap.needsUpdate = true;
             }
         });
         part.solid.forEach(function (mesh) { mesh.castShadow = !dim; });
         part.details.forEach(function (mesh) { mesh.visible = !dim; });
     });
-    m.renderer.shadowMap.needsUpdate = true;
     map3dRequest();
 }
 
@@ -543,7 +522,6 @@ function map3dDispose() {
     map3d = null;
     cancelAnimationFrame(m.frame);
     m.resize.disconnect();
-    m.theme.disconnect();
     m.controls.dispose();
     m.scene.traverse(function (object) {
         if (object.geometry) {

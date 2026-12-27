@@ -396,3 +396,17 @@ test("campus scenery: no tree or bench stands in a building or on the field", fu
         assert.equal(C.placeAt(bench[0] + bench[2] / 2, bench[1] + bench[3] / 2, 0, 0).key, "covered-bench");
     });
 });
+
+test("campus map colours: each has a light and a dark value, and none is used that has neither", function () {
+    const fs = require("node:fs");
+    const root = require("node:path").join(__dirname, "../");
+    const css = fs.readFileSync(root + "assets/styles/style.css", "utf8");
+    const names = function (text) { return Array.from(new Set(text.match(/--(?:fm|m3d)-[\w-]+/g))).sort(); };
+    const blocks = css.slice(css.indexOf("/* Colours of the drawn campus map")).split("}");
+    assert.ok(blocks[0].includes(":root {") && blocks[1].includes(':root[data-theme="dark"] {'));
+    assert.deepEqual(names(blocks[0]), names(blocks[1]));
+
+    const folder = root + "src/features/campus-map/";
+    const used = names(fs.readdirSync(folder).map(function (file) { return fs.readFileSync(folder + file, "utf8"); }).join("") + css);
+    assert.deepEqual(used.filter(function (name) { return !names(blocks[0]).includes(name); }), []);
+});

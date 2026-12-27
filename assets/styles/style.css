@@ -35,7 +35,6 @@
     --side-top: #8b1a2e;
     --side-bottom: #6a1222;
     --side-text: #ececf0;
-    --wa-sky-2: #e8f6fb;
     --radius: 12px;
     --radius-sm: 8px;
     --radius-xs: 6px;
@@ -94,7 +93,6 @@
     --side-top: #1d1d22;
     --side-bottom: #131316;
     --side-text: #c4c1cb;
-    --wa-sky-2: #1b3550;
     --shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 12px 28px -14px rgba(0, 0, 0, .7);
     --shadow-lift: 0 2px 0 rgba(0, 0, 0, .3), 0 20px 36px -14px rgba(0, 0, 0, .8);
     color-scheme: dark;
@@ -173,10 +171,11 @@ a { color: var(--primary); }
 }
 #theme-toggle:hover { border-color: color-mix(in srgb, var(--text) 30%, var(--line)); background: var(--surface-2); }
 #theme-toggle .ico { width: 18px; height: 18px; color: var(--muted); }
-/* The icon shows the mode the button switches to, matching its label: moon in light mode, sun in dark mode. */
-#theme-toggle .ico-light { display: none; }
-:root[data-theme="dark"] #theme-toggle .ico-light { display: block; }
-:root[data-theme="dark"] #theme-toggle .ico-dark { display: none; }
+/* The icon shows the mode the button switches to, matching its label: moon in light mode, sun in dark mode. Both stand in the
+   same spot, and one turns away while the other turns in. */
+#theme-toggle .ico-light { position: absolute; }
+:root[data-theme="dark"] #theme-toggle .ico-dark,
+:root:not([data-theme="dark"]) #theme-toggle .ico-light { opacity: 0; transform: rotate(-90deg) scale(.4); }
 
 /* ================================================================== */
 /* Welcome and sign-in screens */
@@ -1001,9 +1000,9 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
 /* Colours of the drawn campus map, flat and 3D, light and dark. The first five are the room statuses. */
 :root {
     --fm-free: #1f78d1;
-    --fm-busy: #e2453c;
-    --fm-suspended: #b52b38;
-    --fm-closed: #8792a6;
+    --fm-busy: #d3362d;
+    --fm-suspended: #8f1d2a;
+    --fm-closed: #67738a;
     --fm-missing: #7b3fa0;
     --fm-roof: #cf6b3d;
     --fm-roof-metal: #d95f45;
@@ -1016,18 +1015,25 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
     --fm-under: #55812f;
     --fm-field: #7fae4a;
     --fm-field-worn: #adc061;
-    --fm-path: #dcc8a7;
-    --fm-path-line: #c2ab86;
-    --fm-path-edge: #927a57;
-    --fm-kerb: #f3e9d5;
-    --fm-lot: #e2cca3;
-    --fm-paving: #cbc6ba;
-    --fm-paving-line: #aca695;
+    --fm-path: #ddd5c5;
+    --fm-path-line: #c1b7a3;
+    --fm-path-edge: #8d8371;
+    --fm-kerb: #f5f0e4;
+    --fm-lot: #e0cda6;
+    --fm-paving: #cdcac2;
+    --fm-paving-line: #aeaaa0;
     --fm-road: #726f69;
     --fm-trunk: #57412c;
+    --fm-fence: #57412c;
     --fm-wood: #8d6f49;
-    --fm-shadow: rgba(24, 30, 14, .38);
+    --fm-shadow: #181e0e;
+    --fm-shadow-layer: .15;
+    --fm-shade: rgba(16, 26, 14, .16);
+    --fm-day: visible;
+    --fm-night: hidden;
     /* 3D campus map (campus-map-3d.js): daylight */
+    --m3d-sky: #e8f6fb;
+    --m3d-stem: #ffffff;
     --m3d-sky-light: #f3f7ff;
     --m3d-sun: #fff4df;
     --m3d-window: #3f5668;
@@ -1042,41 +1048,48 @@ main button.quick:hover { background: var(--surface-2); border-color: color-mix(
 :root[data-theme="dark"] {
     --fm-free: #4c9dff;
     --fm-busy: #ff6b61;
-    --fm-suspended: #ff9d5c;
-    --fm-closed: #5c667a;
-    --fm-missing: #9a5cc4;
-    --fm-roof: #8f4c34;
-    --fm-roof-metal: #96432f;
-    --fm-roof-shade: #1a0806;
-    --fm-roof-line: #3b170e;
-    --fm-ridge: #b97e62;
-    --fm-grass: #2b4a2c;
-    --fm-grass-dark: #1d3620;
-    --fm-grass-light: #3e6239;
-    --fm-under: #1f3a24;
-    --fm-field: #345833;
-    --fm-field-worn: #4a603a;
-    --fm-path: #6f675a;
-    --fm-path-line: #575044;
-    --fm-path-edge: #302e27;
-    --fm-kerb: #8d8573;
-    --fm-lot: #6a604f;
-    --fm-paving: #5a5e5d;
-    --fm-paving-line: #454949;
-    --fm-road: #2c3034;
+    --fm-suspended: #f0708c;
+    --fm-closed: #98a3b8;
+    --fm-missing: #b982e0;
+    --fm-roof: #a85a3c;
+    --fm-roof-metal: #ad5140;
+    --fm-roof-shade: #2a0d07;
+    --fm-roof-line: #4a1e12;
+    --fm-ridge: #d39a7c;
+    --fm-grass: #33522f;
+    --fm-grass-dark: #223d22;
+    --fm-grass-light: #4d7043;
+    --fm-under: #243f26;
+    --fm-field: #3f6638;
+    --fm-field-worn: #566f42;
+    --fm-path: #7f7b72;
+    --fm-path-line: #646058;
+    --fm-path-edge: #35332d;
+    --fm-kerb: #aaa494;
+    --fm-lot: #776b56;
+    --fm-paving: #696c6b;
+    --fm-paving-line: #505453;
+    --fm-road: #3b3f43;
     --fm-trunk: #211c16;
-    --fm-wood: #6b5840;
-    --fm-shadow: rgba(0, 0, 0, .5);
+    --fm-fence: #b5aa96;
+    --fm-wood: #80694d;
+    --fm-shadow: #05080a;
+    --fm-shadow-layer: .2;
+    --fm-shade: rgba(5, 8, 10, .3);
+    --fm-day: hidden;
+    --fm-night: visible;
     /* 3D campus map: night, with moonlight */
-    --m3d-sky-light: #b4c0d8;
-    --m3d-sun: #dfe6ff;
+    --m3d-sky: #191b1f;
+    --m3d-stem: #8d8a96;
+    --m3d-sky-light: #dfe6f2;
+    --m3d-sun: #e6ecff;
     --m3d-window: #1c2633;
     --m3d-window-glow: #ffc861;
-    --m3d-building: #8b93a6;
-    --m3d-trim: #a49c8d;
-    --m3d-roof: #a55f45;
-    --m3d-roof-metal: #a8513e;
-    --m3d-leaf: #5f8f55;
+    --m3d-building: #94908a;
+    --m3d-trim: #b3aa9a;
+    --m3d-roof: #cf7957;
+    --m3d-roof-metal: #d26e56;
+    --m3d-leaf: #5a8850;
 }
 
 @keyframes page-in {
@@ -1115,28 +1128,31 @@ input:focus, textarea:focus, select:focus {
 .tabbar button { transition: background-color .2s, color .2s, transform .15s; }
 .tabbar button:active { transform: scale(.88); }
 
-/* Smooth colour changes when the theme switches. */
+/* Smooth colour changes, on hover, and when the theme switches in a browser that cannot fade the page as one picture. */
 *, *::before, *::after {
     transition:
-        background-color .35s ease,
-        border-color .35s ease,
+        background-color .3s ease,
+        border-color .3s ease,
         color .3s ease,
-        fill .35s ease,
-        stroke .35s ease,
-        box-shadow .25s ease;
+        fill .3s ease,
+        stroke .3s ease,
+        box-shadow .3s ease;
 }
 
 button, a, input, textarea, select, .ico, svg {
     transition:
-        background-color .35s ease,
-        border-color .35s ease,
+        background-color .3s ease,
+        border-color .3s ease,
         color .3s ease,
-        fill .35s ease,
-        stroke .35s ease,
-        box-shadow .25s ease,
+        fill .3s ease,
+        stroke .3s ease,
+        box-shadow .3s ease,
         transform .15s ease,
         opacity .2s ease;
 }
+/* What is inside an icon takes its colour from the icon. The drawing of the campus changes in one step: if each of its
+   thousand parts faded by itself, the page would stand still meanwhile. */
+symbol, symbol *, .fm-tree, .fm-tree *, :where(.campus-map > [aria-hidden] *) { transition: none; }
 
 @keyframes slide-in-left {
     from { opacity: 0; transform: translateX(-18px); }
@@ -1179,7 +1195,7 @@ input, textarea, select {
 }
 
 #theme-toggle .ico {
-    transition: transform .4s var(--ease), opacity .25s ease;
+    transition: transform .3s ease-in-out, opacity .3s ease-in-out;
 }
 #theme-toggle:active .ico { transform: rotate(30deg) scale(.88); }
 
@@ -1218,16 +1234,22 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 .map-stage #map-box.is-over { cursor: pointer; }
 .campus-map { display: block; width: 100%; height: 100%; }
 
-/* The colour of a room's status, on the edge of its roof and its marker: the same in light and dark mode, dark enough for
-   white signs. */
-:is(.map-building, .map-pin, .map-key, .map-name).free { --status: #1f78d1; }
-:is(.map-building, .map-pin, .map-key, .map-name).busy { --status: #d3362d; }
-:is(.map-building, .map-pin, .map-key, .map-name).suspended { --status: #8f1d2a; }
-:is(.map-building, .map-pin, .map-key, .map-name).closed { --status: #67738a; }
-:is(.map-building, .map-pin, .map-key, .map-name).missing { --status: #7b3fa0; }
+/* The colour of a room's status. On its marker it is the same in light and dark mode, dark enough for the white sign; on the
+   edge of its roof it goes with the theme, as in the 3D view and in the room list. */
+:is(.map-pin, .map-key, .map-name).free { --status: #1f78d1; }
+:is(.map-pin, .map-key, .map-name).busy { --status: #d3362d; }
+:is(.map-pin, .map-key, .map-name).suspended { --status: #8f1d2a; }
+:is(.map-pin, .map-key, .map-name).closed { --status: #67738a; }
+:is(.map-pin, .map-key, .map-name).missing { --status: #7b3fa0; }
+.map-building.free { --status: var(--fm-free); }
+.map-building.busy { --status: var(--fm-busy); }
+.map-building.suspended { --status: var(--fm-suspended); }
+.map-building.closed { --status: var(--fm-closed); }
+.map-building.missing { --status: var(--fm-missing); }
 
 /* Roofs seen from above: tiles, ridges, and an edge in the colour of a room's status. */
-.fm-shadow { fill: var(--fm-shadow); }
+.fm-shadow { fill: var(--fm-shadow); stroke: var(--fm-shadow); stroke-linejoin: round; }
+.fm-shadow use { opacity: var(--fm-shadow-layer); }
 .fm-roof-base { fill: var(--fm-roof); stroke: var(--fm-roof-line); stroke-width: 1.4; stroke-linejoin: round; }
 .is-metal .fm-roof-base { fill: var(--fm-roof-metal); }
 .is-metal [fill^="url"] { opacity: .22; }
@@ -1246,8 +1268,6 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 .is-open .fm-eaves { stroke: var(--fm-kerb); stroke-dasharray: 5 3; }
 .fm-posts { fill: var(--fm-kerb); stroke: var(--fm-roof-line); stroke-width: .9; }
 .fm-bench { fill: var(--fm-wood); stroke: var(--fm-trunk); stroke-width: 1; }
-/* The trees are pictures (mapTreePicture in campus-map-2d.js), which are drawn for daylight. */
-[data-theme="dark"] .fm-trees { filter: brightness(.5) saturate(.85); }
 
 /* Names on the drawing: white with a dark edge, so they can be read on a roof, on grass and on sand. */
 .map-label { fill: #fff; stroke: rgba(52, 20, 8, .78); stroke-width: .2em; stroke-linejoin: round; paint-order: stroke; font-family: var(--sans); font-weight: 700; letter-spacing: .03em; text-anchor: middle; dominant-baseline: central; }
@@ -1256,9 +1276,13 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
 .map-label.is-tiny { display: none; }
 .map-building.dim, .map-open.dim { opacity: .3; }
 
-.map-shade { fill: rgba(10, 24, 18, .4); }
-.map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+/* The marks around the place pointed at (white) and the selected one: yellow on the dark edge of a shade over all the rest, to
+   stand out on any ground. A new mark fades in while the one before it fades out (mapMark). */
+.map-shade { fill: var(--fm-shade); stroke: #1c1206; stroke-width: 8; }
+.map-outline { fill: rgba(255, 255, 255, .16); stroke: #fff; stroke-width: 2.5; }
 .map-outline.is-selected { fill: none; stroke: var(--accent-bright); stroke-width: 4; }
+:is(.map-shade, .map-outline) { stroke-linejoin: round; vector-effect: non-scaling-stroke; animation: fade-in .2s ease; }
+:is(.map-shade, .map-outline).is-gone { opacity: 0; transition: opacity .2s ease; }
 
 /* A marker: a room's status by colour and sign, or a smaller plain dot for a place without one. */
 .map-pin { transform: translate(var(--x), var(--y)) scale(var(--k)); outline: none; }
@@ -1277,7 +1301,7 @@ main .map-bar :is(.map-tools, .map-view) button[aria-pressed="true"] { backgroun
     padding: 4px 10px;
     border-radius: var(--radius-sm);
     background: var(--surface);
-    box-shadow: var(--shadow-lift);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent), var(--shadow-lift);
     color: var(--text);
     font: 600 var(--text-sm)/1.4 var(--sans);
     white-space: nowrap;
@@ -1327,13 +1351,14 @@ main .office-switch[aria-busy="true"] { opacity: .5; cursor: progress; }
 @container (max-width: 680px) {
     .map-stage:has(+ .map-info[hidden]) { min-height: clamp(380px, 60vh, 440px); }
 }
-.map3d { position: absolute; inset: 0; background: var(--wa-sky-2); touch-action: none; }
+.map3d { position: absolute; inset: 0; background: var(--m3d-sky); touch-action: none; }
 .map3d:focus-visible { outline: 3px solid var(--accent-bright); outline-offset: -3px; }
 .map3d canvas { display: block; width: 100%; height: 100%; }
+.map3d .map3d-still { position: absolute; inset: 0; pointer-events: none; animation: fade-in .3s ease-in-out reverse forwards; }
 /* A name standing over its place in 3D, on a stem where the names are close together. */
 .map3d-names { position: absolute; inset: 0; isolation: isolate; overflow: hidden; pointer-events: none; }
-.map-name { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px; background: var(--surface); box-shadow: 0 2px 6px rgba(10, 20, 15, .3); color: var(--text); font: 600 var(--text-xs)/18px var(--sans); white-space: nowrap; transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100%)); }
-.map-name::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px - var(--aside)); width: 2px; height: var(--stem); background: var(--surface); }
+.map-name { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 5px; padding: 1px 8px 1px 2px; border-radius: 999px; background: var(--surface); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent), 0 2px 6px rgba(10, 20, 15, .3); color: var(--text); font: 600 var(--text-xs)/18px var(--sans); white-space: nowrap; transform: translate(calc(var(--x) - 50%), calc(var(--y) - 100%)); }
+.map-name::after { content: ""; position: absolute; top: 100%; left: calc(50% - 1px - var(--aside)); width: 2px; height: var(--stem); background: var(--m3d-stem); }
 .map-name svg { flex: none; width: 17px; height: 17px; }
 .map-name.is-small { padding: 1px; }
 .map-name.is-small b { display: none; }
@@ -2904,8 +2929,16 @@ main button.cw-link, .side-nav button, aside button {
 aside button .ico { transition: color var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease); }
 aside button:hover .ico { transform: translateX(1px); }
 
-/* Theme switch: a short cross-fade (switchTheme in theme.js). */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .3s; animation-timing-function: var(--ease); }
+/* Theme switch: a short cross-fade of the whole page as one picture (switchTheme in theme.js). The button's sun and moon have
+   names of their own, so that they turn on top of it. The parts of the page must not fade under it as well, which held up
+   the first switch on the campus map for half a second. */
+#theme-toggle .ico-dark { view-transition-name: theme-moon; }
+#theme-toggle .ico-light { view-transition-name: theme-sun; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .3s; animation-timing-function: ease-in-out; }
+:root:active-view-transition,
+:root:active-view-transition *,
+:root:active-view-transition *::before,
+:root:active-view-transition *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
     ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
